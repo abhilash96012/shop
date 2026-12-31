@@ -231,7 +231,7 @@ interface AppContextValue {
   updateBusinessProfile: (patch: Partial<BusinessProfile>) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
   triggerSync: () => Promise<void>;
-  restoreFromBackup: (backupData: AppDataState) => ActionResult;
+  restoreFromBackup: (backupData: AppDataState, autoLoginOwner?: boolean) => ActionResult;
   resetDemoData: () => void;
   clearBusinessData: () => void;
 }
@@ -2361,11 +2361,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [state.settings.apiBaseUrl, state.syncQueue, showToast]);
 
   const restoreFromBackup = useCallback(
-    (backupData: AppDataState): ActionResult => {
+    (backupData: AppDataState, autoLoginOwner = false): ActionResult => {
       if (!backupData || !Array.isArray(backupData.products) || !Array.isArray(backupData.sales)) {
         return { ok: false, error: 'Invalid backup file structure.' };
       }
       setState(backupData);
+      if (autoLoginOwner && Array.isArray(backupData.users)) {
+        const owner =
+          backupData.users.find((u) => u.role === 'owner' && u.active) ||
+          backupData.users.find((u) => u.active);
+        if (owner) {
+          setCurrentUserId(owner.id);
+          try {
+            localStorage.setItem(SESSION_USER_KEY, owner.id);
+          } catch {
+            // ignore
+          }
+          setActiveModule('dashboard');
+          showToast(`Signed in to ${backupData.businessProfile?.shopName || 'your shop'}!`, 'success');
+          return { ok: true, id: owner.id };
+        }
+      }
       showToast('Backup restored successfully!', 'success');
       return { ok: true };
     },

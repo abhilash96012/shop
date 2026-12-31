@@ -28,7 +28,7 @@ function promptSaveCredentials(id: string, password: string, name?: string) {
 }
 
 export const LoginScreen: React.FC = () => {
-  const { state, shops, login, setupOwnerAccount, restoreFromBackup, showToast } = useApp();
+  const { state, shops, login, setupOwnerAccount, restoreFromBackup } = useApp();
   const [showShopSwitcher, setShowShopSwitcher] = useState(false);
   const [tab, setTab] = useState<'signin' | 'signup'>(() =>
     state.users.length === 0 ? 'signup' : 'signin'
@@ -90,8 +90,22 @@ export const LoginScreen: React.FC = () => {
       return;
     }
 
-    // 2. If user entered an email, sign in via Supabase Cloud & restore shop
+    // 2. If user entered an email, check local match first, then sign in via Supabase Cloud & auto-login
     if (isEmailInput) {
+      if (state.users.length > 0) {
+        const localRes = login(identifier, password);
+        if (localRes.ok) {
+          try {
+            if (rememberMe) {
+              localStorage.setItem(SAVED_USERNAME_KEY, identifier.trim());
+              promptSaveCredentials(identifier, password);
+            }
+          } catch {
+            // ignore
+          }
+          return;
+        }
+      }
       if (!supaCfg.url || !supaCfg.anonKey) {
         if (!supaUrl.trim() || !supaKey.trim()) {
           setError('Enter your Supabase Project URL and Anon Key to sign in with email.');
@@ -104,25 +118,37 @@ export const LoginScreen: React.FC = () => {
       try {
         const res = await cloudSignIn(identifier, password);
         if (!res.ok) {
-          setError(res.error || 'Cloud sign in failed.');
+          const msg = (res.error || '').toLowerCase();
+          if (msg.includes('invalid login credentials')) {
+            setError(
+              'Wrong Cloud email or password. Use the exact email & password from Phone → Settings → Cloud (note: your Shop password and Cloud password can be different!).'
+            );
+          } else {
+            setError(res.error || 'Cloud sign in failed.');
+          }
           return;
         }
         const pulled = await pullShopStateFromCloud();
         if (!pulled.ok || !pulled.data) {
-          setError(pulled.error || 'No shop data found for this email yet.');
+          setError(
+            pulled.error ||
+              'No cloud backup found for this email yet. On your phone, open Settings → Cloud and tap "Save to Cloud".'
+          );
           return;
         }
-        const restored = restoreFromBackup(pulled.data.state);
+        const restored = restoreFromBackup(pulled.data.state, true);
         if (!restored.ok) {
           setError(restored.error || 'Could not restore shop data.');
           return;
         }
         try {
-          if (rememberMe) localStorage.setItem(SAVED_USERNAME_KEY, identifier.trim());
+          if (rememberMe) {
+            localStorage.setItem(SAVED_USERNAME_KEY, identifier.trim());
+            promptSaveCredentials(identifier, password);
+          }
         } catch {
           // ignore
         }
-        showToast('Shop loaded from cloud! Sign in with your shop username/mobile.', 'success');
         setIdentifier('');
         setPassword('');
       } finally {
