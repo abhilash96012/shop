@@ -25,7 +25,13 @@ import type {
 } from '../types/models';
 import { createSeedData, DEFAULT_EMPLOYEE_PERMISSIONS, OWNER_PERMISSIONS } from '../data/seedData';
 import { hashPasswordSync, verifyPassword } from '../utils/auth';
-import { dbRepository, type StorageEngine } from '../database/repository';
+import {
+  dbRepository,
+  loadShopRegistry,
+  saveShopRegistry,
+  type ShopSlot,
+  type StorageEngine,
+} from '../database/repository';
 import { attemptRealSync, getNetworkStatus } from '../services/sync/syncService';
 import {
   calculateWeightedAvgCost,
@@ -106,6 +112,13 @@ interface AppContextValue {
   toasts: ToastMessage[];
   showToast: (message: string, type?: ToastMessage['type']) => void;
   dismissToast: (id: string) => void;
+
+  // Multi-shop management
+  shops: ShopSlot[];
+  activeShopId: string;
+  switchShop: (shopId: string) => Promise<void>;
+  createAndSwitchShop: (shopName: string) => Promise<ActionResult>;
+  removeShop: (shopId: string) => Promise<ActionResult>;
 
   // Auth
   setupOwnerAccount: (input: {
@@ -213,6 +226,10 @@ function makeQueueItem(
 }
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialRegistry = useMemo(() => loadShopRegistry(), []);
+  const [shops, setShops] = useState<ShopSlot[]>(initialRegistry.shops);
+  const [activeShopId, setActiveShopId] = useState<string>(initialRegistry.activeShopId);
+  const activeShopIdRef = useRef<string>(initialRegistry.activeShopId);
   const [state, setState] = useState<AppDataState>(() => createSeedData());
   const [isLoading, setIsLoading] = useState(true);
   const [storageEngine, setStorageEngine] = useState<StorageEngine>('web_local_storage');
@@ -246,20 +263,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Load initial database state
+  // Load initial database state for active shop
   useEffect(() => {
     let mounted = true;
     (async () => {
       const engine = await dbRepository.initialize();
-      const loaded = await dbRepository.loadState();
+      const loaded = await dbRepository.loadState(activeShopIdRef.current);
       if (!mounted) return;
       setStorageEngine(engine);
       if (loaded && loaded.products && loaded.users) {
         setState(loaded);
+        const shopName = loaded.businessProfile?.shopName || 'My Shop';
+        setShops((prev) => {
+          const next = prev.map((s) =>
+            s.id === activeShopIdRef.current ? { ...s, name: shopName } : s
+          );
+          saveShopRegistry({ activeShopId: activeShopIdRef.current, shops: next });
+          return next;
+        });
       } else {
         const seed = createSeedData();
         setState(seed);
-        await dbRepository.saveState(seed);
+        await dbRepository.saveState(seed, activeShopIdRef.current);
       }
       const online = await getNetworkStatus();
       setIsOnline(online);
@@ -271,13 +296,120 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  // Persist state changes cleanly
+  // Persist state changes cleanly to the active shop slot
   useEffect(() => {
     if (!hydratedRef.current) return;
-    dbRepository.saveState(state).catch((err) => {
+    const shopId = activeShopIdRef.current;
+    dbRepository.saveState(state, shopId).catch((err) => {
       console.error('Failed to persist state:', err);
     });
+    const currentName = state.businessProfile?.shopName || 'My Shop';
+    setShops((prev) => {
+      const existing = prev.find((s) => s.id === shopId);
+      if (existing && existing.name === currentName) return prev;
+      const next = prev.map((s) =>
+        s.id === shopId ? { ...s, name: currentName, updatedAt: new Date().toISOString() } : s
+      );
+      saveShopRegistry({ activeShopId: shopId, shops: next });
+      return next;
+    });
   }, [state]);
+
+  // Multi-shop switch / create / remove
+  const switchShop = useCallback(
+    async (shopId: string) => {
+      if (shopId === activeShopIdRef.current) return;
+      // Save current shop before switching
+      await dbRepository.saveState(state, activeShopIdRef.current);
+      const nextState = (await dbRepository.loadState(shopId)) || createSeedData();
+      activeShopIdRef.current = shopId;
+      hydratedRef.current = false;
+      setActiveShopId(shopId);
+      setState(nextState);
+      setCurrentUserId(null);
+      try {
+        localStorage.removeItem(SESSION_USER_KEY);
+      } catch {
+        // ignore
+      }
+      setActiveModule('dashboard');
+      setShops((prev) => {
+        saveShopRegistry({ activeShopId: shopId, shops: prev });
+        return prev;
+      });
+      setTimeout(() => {
+        hydratedRef.current = true;
+      }, 0);
+      const targetName = nextState.businessProfile?.shopName || 'Shop';
+      showToast(`Switched to ${targetName}`, 'info');
+    },
+    [state, showToast]
+  );
+
+  const createAndSwitchShop = useCallback(
+    async (shopName: string): Promise<ActionResult> => {
+      const cleanName = shopName.trim();
+      if (!cleanName) return { ok: false, error: 'Please enter a shop name.' };
+      // Save current shop first
+      await dbRepository.saveState(state, activeShopIdRef.current);
+      const newId = generateUid('shop');
+      const now = new Date().toISOString();
+      const freshState = createSeedData();
+      freshState.businessProfile.shopName = cleanName;
+      await dbRepository.saveState(freshState, newId);
+
+      const newSlot: ShopSlot = { id: newId, name: cleanName, updatedAt: now };
+      activeShopIdRef.current = newId;
+      hydratedRef.current = false;
+      setShops((prev) => {
+        const next = [...prev, newSlot];
+        saveShopRegistry({ activeShopId: newId, shops: next });
+        return next;
+      });
+      setActiveShopId(newId);
+      setState(freshState);
+      setCurrentUserId(null);
+      try {
+        localStorage.removeItem(SESSION_USER_KEY);
+      } catch {
+        // ignore
+      }
+      setActiveModule('dashboard');
+      setTimeout(() => {
+        hydratedRef.current = true;
+      }, 0);
+      showToast(`Created "${cleanName}"! Sign up to set its login.`, 'success');
+      return { ok: true, id: newId };
+    },
+    [state, showToast]
+  );
+
+  const removeShop = useCallback(
+    async (shopId: string): Promise<ActionResult> => {
+      if (shops.length <= 1) {
+        return { ok: false, error: 'Cannot remove your only shop.' };
+      }
+      const remaining = shops.filter((s) => s.id !== shopId);
+      await dbRepository.deleteShopState(shopId);
+      const nextActiveId = activeShopIdRef.current === shopId ? remaining[0].id : activeShopIdRef.current;
+      saveShopRegistry({ activeShopId: nextActiveId, shops: remaining });
+      setShops(remaining);
+      if (activeShopIdRef.current === shopId) {
+        const loaded = (await dbRepository.loadState(nextActiveId)) || createSeedData();
+        activeShopIdRef.current = nextActiveId;
+        hydratedRef.current = false;
+        setActiveShopId(nextActiveId);
+        setState(loaded);
+        setCurrentUserId(null);
+        setTimeout(() => {
+          hydratedRef.current = true;
+        }, 0);
+      }
+      showToast('Shop removed from this device.', 'info');
+      return { ok: true };
+    },
+    [shops, showToast]
+  );
 
   // Network listeners
   useEffect(() => {
@@ -1752,6 +1884,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toasts,
     showToast,
     dismissToast,
+    shops,
+    activeShopId,
+    switchShop,
+    createAndSwitchShop,
+    removeShop,
     setupOwnerAccount,
     login,
     logout,

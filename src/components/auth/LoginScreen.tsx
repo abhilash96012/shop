@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, Lock, Phone, Store, User } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Lock, Phone, Store, User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { cloudSignIn, pullShopStateFromCloud } from '../../services/supabase/cloudSync';
 import { getSupabaseConfig, saveSupabaseConfig } from '../../services/supabase/supabaseClient';
 import { Button, ErrorBanner } from '../ui/Primitives';
+import { SwitchShopModal } from '../SwitchShopModal';
 
 const SAVED_USERNAME_KEY = 'smart_shop_saved_username';
 
@@ -27,7 +28,8 @@ function promptSaveCredentials(id: string, password: string, name?: string) {
 }
 
 export const LoginScreen: React.FC = () => {
-  const { state, login, setupOwnerAccount, restoreFromBackup, showToast } = useApp();
+  const { state, shops, login, setupOwnerAccount, restoreFromBackup, showToast } = useApp();
+  const [showShopSwitcher, setShowShopSwitcher] = useState(false);
   const [tab, setTab] = useState<'signin' | 'signup'>(() =>
     state.users.length === 0 ? 'signup' : 'signin'
   );
@@ -168,9 +170,14 @@ export const LoginScreen: React.FC = () => {
             <Store className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight">Smart Shop</h1>
-          <p className="text-xs text-sky-200 mt-1">
-            {state.users.length > 0 ? state.businessProfile.shopName : 'Simple Shop Manager'}
-          </p>
+          <button
+            type="button"
+            onClick={() => setShowShopSwitcher(true)}
+            className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white/12 px-3 py-1 text-xs font-semibold text-sky-100 hover:bg-white/20 cursor-pointer"
+          >
+            <span>{state.users.length > 0 ? state.businessProfile.shopName : 'Switch / Add Shop'}</span>
+            {shops.length > 0 && <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
         </div>
 
         <div className="bg-white rounded-3xl shadow-xl border border-slate-100 p-5 sm:p-6">
@@ -370,6 +377,7 @@ export const LoginScreen: React.FC = () => {
           )}
         </div>
       </div>
+      <SwitchShopModal open={showShopSwitcher} onClose={() => setShowShopSwitcher(false)} />
     </div>
   );
 };

@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Bell,
   Box,
   Calculator,
+  ChevronDown,
   FileBarChart2,
   Grid,
   Home,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { ModuleKey } from '../../types/models';
+import { SwitchShopModal } from '../SwitchShopModal';
 
 const PAGE_TITLES: Record<ModuleKey, string> = {
   dashboard: 'Home',
@@ -75,6 +77,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     logout,
     unreadNotificationCount,
   } = useApp();
+  const [showShopSwitcher, setShowShopSwitcher] = useState(false);
 
   const isMoreActive = [
     'more',
@@ -158,11 +161,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               >
                 <Store className="w-4 h-4" />
               </button>
-              <div className="min-w-0">
-                <div className="text-sm sm:text-base font-extrabold leading-tight truncate">
+              <button
+                type="button"
+                onClick={() => setShowShopSwitcher(true)}
+                className="flex items-center gap-1 min-w-0 cursor-pointer hover:opacity-90"
+                title="Switch shop"
+              >
+                <span className="text-sm sm:text-base font-extrabold leading-tight truncate">
                   {activeModule === 'dashboard' ? state.businessProfile.shopName : PAGE_TITLES[activeModule]}
-                </div>
-              </div>
+                </span>
+                <ChevronDown className="w-4 h-4 text-sky-200 shrink-0" />
+              </button>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -221,6 +230,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </nav>
       </div>
+      <SwitchShopModal open={showShopSwitcher} onClose={() => setShowShopSwitcher(false)} />
     </div>
   );
 };
