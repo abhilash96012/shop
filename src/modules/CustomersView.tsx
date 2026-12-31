@@ -52,7 +52,7 @@ interface TimelineEntry {
 }
 
 export const CustomersView: React.FC = () => {
-  const { state, hasPermission, saveCustomer, deleteCustomer, recordPayment, startRepeatOrder, showToast } = useApp();
+  const { state, hasPermission, saveCustomer, deleteCustomer, deleteSale, recordPayment, startRepeatOrder, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [areaFilter, setAreaFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'shops' | 'due'>('ALL');
@@ -61,6 +61,7 @@ export const CustomersView: React.FC = () => {
   const [viewing, setViewing] = useState<Customer | null>(null);
   const [historyTab, setHistoryTab] = useState<'timeline' | 'bills' | 'items'>('timeline');
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [deleteBillTarget, setDeleteBillTarget] = useState<{ id: string; status: string } | null>(null);
 
   // Quick collect payment state right inside shop history
   const [quickPayInvoice, setQuickPayInvoice] = useState<{ id: string; pending: number } | null>(null);
@@ -578,9 +579,20 @@ export const CustomersView: React.FC = () => {
                         <div className="font-extrabold text-[#0F2A4A]">{s.id}</div>
                         <div className="text-[10.5px] text-slate-500">{formatDateDDMMYYYY(s.saleDate)} • {s.paymentMethod}</div>
                       </div>
-                      <div className="text-right">
-                        <div className="font-extrabold tabular-nums">{formatINR(s.finalTotal)}</div>
-                        <PaymentStatusBadge status={s.paymentStatus} />
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <div className="font-extrabold tabular-nums">{formatINR(s.finalTotal)}</div>
+                          <PaymentStatusBadge status={s.paymentStatus} />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteBillTarget({ id: s.id, status: s.status })}
+                          className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
+                          aria-label={`Delete bill ${s.id}`}
+                          title="Delete this bill"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
                     <div className="text-[11px] text-slate-600 space-y-0.5 bg-slate-50 rounded-lg p-2">
@@ -671,6 +683,25 @@ export const CustomersView: React.FC = () => {
             deleteCustomer(deleteTarget.id);
             setDeleteTarget(null);
             setViewing(null);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteBillTarget)}
+        danger
+        title={`Delete ${deleteBillTarget?.id}?`}
+        message={
+          deleteBillTarget?.status === 'Completed'
+            ? 'This permanently removes this bill and its payments, and restores the sold items back to stock.'
+            : 'This permanently removes this cancelled/returned bill.'
+        }
+        confirmLabel="Delete Bill"
+        onCancel={() => setDeleteBillTarget(null)}
+        onConfirm={() => {
+          if (deleteBillTarget) {
+            deleteSale(deleteBillTarget.id);
+            setDeleteBillTarget(null);
           }
         }}
       />

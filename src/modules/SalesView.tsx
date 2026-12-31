@@ -315,9 +315,23 @@ export const SalesView: React.FC = () => {
                     {formatDateDDMMYYYY(s.saleDate)} • {s.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
                   </div>
                 </div>
-                <div className="text-right shrink-0 space-y-0.5">
-                  <div className="text-sm font-extrabold text-[#0F2A4A] tabular-nums">{formatINR(s.finalTotal)}</div>
-                  <PaymentStatusBadge status={s.paymentStatus} />
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="text-right space-y-0.5">
+                    <div className="text-sm font-extrabold text-[#0F2A4A] tabular-nums">{formatINR(s.finalTotal)}</div>
+                    <PaymentStatusBadge status={s.paymentStatus} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeleteTarget(s);
+                    }}
+                    className="p-2 rounded-xl text-red-500 hover:bg-red-50 cursor-pointer"
+                    aria-label={`Delete bill ${s.id}`}
+                    title="Delete bill"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             );
