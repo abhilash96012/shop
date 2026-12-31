@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
+import { compressImageToDataUrl } from '../utils/storageHealth';
 import { PURCHASE_SOURCES } from '../data/seedData';
 import type { DateRange, PaymentMethod, Purchase, PurchaseSource } from '../types/models';
 import {
@@ -231,9 +232,33 @@ export const PurchasesView: React.FC = () => {
     }
   };
 
-  const handleInvoiceUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInvoiceUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || file.size > 1.5 * 1024 * 1024) return;
+    e.target.value = '';
+    if (!file) return;
+
+    // Auto-compress image bills so they take ~60-120 KB instead of clogging ~5 MB storage
+    if (file.type.startsWith('image/')) {
+      try {
+        const compressed = await compressImageToDataUrl(file, 1000, 0.72);
+        setInvoiceFileName(file.name);
+        setInvoiceDataUrl(compressed);
+        showToast('Bill photo compressed & attached!', 'success');
+      } catch {
+        showToast('Could not read that image file.', 'error');
+      }
+      return;
+    }
+
+    // Cap PDF / Excel / CSV attachments at 400 KB to protect localStorage & cloud sync
+    const MAX_DOC_BYTES = 400 * 1024;
+    if (file.size > MAX_DOC_BYTES) {
+      showToast(
+        `File too big (${Math.round(file.size / 1024)} KB). Keep PDF/Excel bills under 400 KB, or store in Google Drive and save a note.`,
+        'error'
+      );
+      return;
+    }
     setInvoiceFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => setInvoiceDataUrl(String(reader.result || ''));
@@ -687,11 +712,25 @@ export const PurchasesView: React.FC = () => {
                 />
                 <InputField label="Date" type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
               </div>
-              <label className="flex items-center justify-center gap-2 h-10 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer">
-                <Upload className="w-3.5 h-3.5" />
-                <span>{invoiceFileName || 'Attach bill photo, PDF or Excel (optional)'}</span>
-                <input type="file" accept="image/*,.pdf,.xlsx,.xls,.csv" onChange={handleInvoiceUpload} className="hidden" />
-              </label>
+              <div className="flex items-center gap-2">
+                <label className="flex-1 flex items-center justify-center gap-2 h-10 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer px-2 truncate">
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{invoiceFileName || 'Attach bill photo, PDF or Excel'}</span>
+                  <input type="file" accept="image/*,.pdf,.xlsx,.xls,.csv" onChange={(e) => void handleInvoiceUpload(e)} className="hidden" />
+                </label>
+                {invoiceFileName && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInvoiceFileName('');
+                      setInvoiceDataUrl('');
+                    }}
+                    className="px-2.5 h-10 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

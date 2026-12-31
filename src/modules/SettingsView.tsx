@@ -19,6 +19,7 @@ import { DEFAULT_EMPLOYEE_PERMISSIONS } from '../data/seedData';
 import { downloadJSONBackup, exportMultiSheetExcel } from '../utils/export';
 import { buildSoldItemsReport } from '../components/SoldItemsBreakdown';
 import { formatIndianNumber, getDateRangeFromPreset } from '../utils/format';
+import { getStorageHealth } from '../utils/storageHealth';
 import {
   Badge,
   Button,
@@ -383,8 +384,47 @@ export const SettingsView: React.FC = () => {
 
       {tab === 'cloud' && <CloudSyncPanel />}
 
-      {tab === 'backup' && (
+      {tab === 'backup' && (() => {
+        const storage = getStorageHealth();
+        return (
         <div className="space-y-3">
+          {/* Storage Usage Meter */}
+          <div className="card-surface p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-900">Device Storage Used</span>
+              <span
+                className={`font-extrabold tabular-nums ${
+                  storage.level === 'critical'
+                    ? 'text-red-600'
+                    : storage.level === 'warn'
+                      ? 'text-amber-700'
+                      : 'text-emerald-700'
+                }`}
+              >
+                {storage.usedMB} MB / ~{storage.limitMB} MB ({storage.pct}%)
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  storage.level === 'critical'
+                    ? 'bg-red-500'
+                    : storage.level === 'warn'
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+                }`}
+                style={{ width: `${Math.max(2, storage.pct)}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500">
+              {storage.level === 'critical'
+                ? 'Almost full! Download your Excel/JSON backup now and avoid attaching big PDF/Excel bills.'
+                : storage.level === 'warn'
+                  ? 'Getting full — bill photos are auto-compressed, and keep PDF/Excel attachments under 400 KB.'
+                  : 'Plenty of space left. Bill photos are automatically compressed to save room.'}
+            </p>
+          </div>
+
           <div className="card-surface p-4 space-y-2.5">
             <h3 className="text-sm font-bold text-slate-900">Save or Export Your Data</h3>
             <p className="text-xs text-slate-500">All shop records are stored safely on this device.</p>
@@ -411,7 +451,8 @@ export const SettingsView: React.FC = () => {
             </Button>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {tab === 'staff' && (
         <div className="space-y-3">

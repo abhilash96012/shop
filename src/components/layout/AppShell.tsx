@@ -25,6 +25,7 @@ import { useApp } from '../../context/AppContext';
 import type { ModuleKey } from '../../types/models';
 import { SwitchShopModal } from '../SwitchShopModal';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
+import { getStorageHealth } from '../../utils/storageHealth';
 import { useI18n } from '../../utils/i18n';
 
 const PAGE_TITLES: Record<ModuleKey, string> = {
@@ -81,8 +82,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     unreadNotificationCount,
   } = useApp();
   const [showShopSwitcher, setShowShopSwitcher] = useState(false);
+  const [hideStorageBanner, setHideStorageBanner] = useState(false);
   const { canInstall, installApp } = useInstallPrompt();
   const { t } = useI18n();
+  const storageHealth = getStorageHealth();
   const navLabel = (id: ModuleKey, fallback: string) =>
     id === 'dashboard'
       ? t('nav_home')
@@ -227,6 +230,30 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </header>
 
         <main className="flex-1 px-3.5 sm:px-5 lg:px-7 py-4 pb-24 lg:pb-8 max-w-5xl w-full mx-auto">
+          {!hideStorageBanner && storageHealth.pct >= 80 && (
+            <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 flex items-center justify-between gap-2 text-xs text-amber-900 no-print">
+              <span>
+                <strong>Storage {storageHealth.pct}% full</strong> ({storageHealth.usedMB} / ~5 MB). Export backup to stay safe.
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('settings')}
+                  className="font-bold underline cursor-pointer"
+                >
+                  Backup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHideStorageBanner(true)}
+                  className="text-amber-700 font-bold cursor-pointer"
+                  aria-label="Dismiss"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          )}
           {children}
         </main>
 
