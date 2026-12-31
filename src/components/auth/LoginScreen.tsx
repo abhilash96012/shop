@@ -7,6 +7,25 @@ import { Button, ErrorBanner } from '../ui/Primitives';
 
 const SAVED_USERNAME_KEY = 'smart_shop_saved_username';
 
+/** Ask Chrome / Android's built-in Password Manager to securely save credentials. */
+function promptSaveCredentials(id: string, password: string, name?: string) {
+  try {
+    const win = window as unknown as {
+      PasswordCredential?: new (data: { id: string; password: string; name?: string }) => Credential;
+    };
+    if (win.PasswordCredential && navigator.credentials?.store) {
+      const cred = new win.PasswordCredential({
+        id: id.trim(),
+        password,
+        name: name?.trim() || id.trim(),
+      });
+      navigator.credentials.store(cred).catch(() => {});
+    }
+  } catch {
+    // Browser does not support Credential Management API; standard autofill attributes still apply
+  }
+}
+
 export const LoginScreen: React.FC = () => {
   const { state, login, setupOwnerAccount, restoreFromBackup, showToast } = useApp();
   const [tab, setTab] = useState<'signin' | 'signup'>(() =>
@@ -57,8 +76,12 @@ export const LoginScreen: React.FC = () => {
         return;
       }
       try {
-        if (rememberMe && identifier.trim()) localStorage.setItem(SAVED_USERNAME_KEY, identifier.trim());
-        else localStorage.removeItem(SAVED_USERNAME_KEY);
+        if (rememberMe && identifier.trim()) {
+          localStorage.setItem(SAVED_USERNAME_KEY, identifier.trim());
+          promptSaveCredentials(identifier, password);
+        } else {
+          localStorage.removeItem(SAVED_USERNAME_KEY);
+        }
       } catch {
         // ignore
       }
@@ -129,7 +152,9 @@ export const LoginScreen: React.FC = () => {
       return;
     }
     try {
-      localStorage.setItem(SAVED_USERNAME_KEY, (username.trim() || mobile.replace(/\D/g, '')).toLowerCase());
+      const savedId = (username.trim() || mobile.replace(/\D/g, '')).toLowerCase();
+      localStorage.setItem(SAVED_USERNAME_KEY, savedId);
+      promptSaveCredentials(savedId, password, ownerName);
     } catch {
       // ignore
     }
