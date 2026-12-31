@@ -24,7 +24,7 @@ export const MoreView: React.FC = () => {
     tone: string;
     badge?: number;
   }[] = [
-    { id: 'customers', title: 'Customers', icon: Users, tone: 'bg-indigo-50 text-indigo-700' },
+    { id: 'customers', title: 'Shops & History', icon: Users, tone: 'bg-indigo-50 text-indigo-700' },
     { id: 'suppliers', title: 'Suppliers', icon: Truck, tone: 'bg-slate-100 text-slate-700' },
     { id: 'payments', title: 'Dues & Pay', icon: Wallet, tone: 'bg-emerald-50 text-emerald-700' },
     { id: 'expenses', title: 'Expenses', icon: ReceiptIndianRupee, tone: 'bg-amber-50 text-amber-700' },
