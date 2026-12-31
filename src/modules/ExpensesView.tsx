@@ -216,6 +216,11 @@ export const ExpensesView: React.FC = () => {
                   {formatDateDDMMYYYY(e.date)} • {e.paymentMethod}
                   {e.receiptFileName ? ` • 📎 ${e.receiptFileName}` : ''}
                 </div>
+                {e.notes && (
+                  <div className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 inline-block max-w-full truncate">
+                    Note: {e.notes}
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <div className="text-sm font-extrabold text-red-600 tabular-nums">{formatINR(e.amount)}</div>

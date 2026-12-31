@@ -264,6 +264,11 @@ export const PurchasesView: React.FC = () => {
                 <div className="text-[11px] text-slate-500 truncate mt-0.5">
                   {formatDateDDMMYYYY(p.purchaseDate)} • {p.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
                 </div>
+                {p.notes && (
+                  <div className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 inline-block max-w-full truncate">
+                    Note: {p.notes}
+                  </div>
+                )}
               </div>
               <div className="text-right shrink-0 space-y-0.5">
                 <div className="text-sm font-extrabold text-slate-900 tabular-nums">{formatINR(p.finalCost)}</div>
@@ -459,13 +464,20 @@ export const PurchasesView: React.FC = () => {
             />
           )}
 
+          <InputField
+            label="Note (optional — delivery / courier / reminder)"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g., Expected tomorrow, auto delivery..."
+          />
+
           <button
             type="button"
             onClick={() => setShowExtras((v) => !v)}
             className="w-full py-1.5 text-xs font-bold text-slate-500 flex items-center justify-center gap-1 cursor-pointer"
           >
             {showExtras ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            {showExtras ? 'Hide extra options' : 'Delivery charge, date, bill or note (optional)'}
+            {showExtras ? 'Hide extra options' : 'Delivery charge, date or bill photo (optional)'}
           </button>
 
           {showExtras && (
@@ -502,7 +514,6 @@ export const PurchasesView: React.FC = () => {
                 <span>{invoiceFileName || 'Attach bill photo (optional)'}</span>
                 <input type="file" accept="image/*,.pdf" onChange={handleInvoiceUpload} className="hidden" />
               </label>
-              <TextAreaField label="Note" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
           )}
 
@@ -542,6 +553,12 @@ export const PurchasesView: React.FC = () => {
                 <div className="flex justify-between text-red-600 font-bold"><span>To Pay</span><span>{formatINR(viewing.pendingAmount)}</span></div>
               )}
             </div>
+
+            {viewing.notes && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
+                <strong>Note:</strong> {viewing.notes}
+              </div>
+            )}
 
             {viewing.status === 'Confirmed' && viewing.pendingAmount > 0 && (
               <div className="grid grid-cols-2 gap-2">

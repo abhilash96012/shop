@@ -211,6 +211,12 @@ export const SuppliersView: React.FC = () => {
               </div>
             </div>
 
+            {viewing.notes && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
+                <strong>Note:</strong> {viewing.notes}
+              </div>
+            )}
+
             {viewingLedger.stats.outstanding > 0 && (
               <Button fullWidth size="sm" onClick={() => navigateTo('payments')}>
                 Record Supplier Payment

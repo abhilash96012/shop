@@ -317,6 +317,11 @@ export const SalesView: React.FC = () => {
                   <div className="text-[11px] text-slate-500 truncate mt-0.5">
                     {formatDateDDMMYYYY(s.saleDate)} • {s.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
                   </div>
+                  {s.notes && (
+                    <div className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 inline-block max-w-full truncate">
+                      Note: {s.notes}
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <div className="text-right space-y-0.5">
@@ -573,6 +578,14 @@ export const SalesView: React.FC = () => {
             </div>
           )}
 
+          {/* Always-visible quick note for delivery or reminder */}
+          <InputField
+            label="Note (optional — delivery / reminder)"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g., Deliver at evening, call before coming..."
+          />
+
           {/* Collapsible Optional Fields */}
           <button
             type="button"
@@ -580,27 +593,24 @@ export const SalesView: React.FC = () => {
             className="w-full py-2 text-xs font-bold text-slate-500 flex items-center justify-center gap-1 cursor-pointer"
           >
             {showExtras ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            {showExtras ? 'Hide extra options' : 'Discount, date or note (optional)'}
+            {showExtras ? 'Hide extra options' : 'Discount or date (optional)'}
           </button>
 
           {showExtras && (
-            <div className="space-y-3 pt-1">
-              <div className="grid grid-cols-2 gap-3">
-                <InputField
-                  label="Discount (₹)"
-                  type="number"
-                  min="0"
-                  placeholder="0"
-                  value={billDiscount === 0 ? '' : billDiscount}
-                  onChange={(e) => {
-                    const d = e.target.value === '' ? 0 : Number(e.target.value);
-                    setBillDiscount(d);
-                    syncReceivedIfFull(Math.max(0, subtotal - d), paymentMethod);
-                  }}
-                />
-                <InputField label="Bill Date" type="date" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} />
-              </div>
-              <TextAreaField label="Note" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional note..." />
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <InputField
+                label="Discount (₹)"
+                type="number"
+                min="0"
+                placeholder="0"
+                value={billDiscount === 0 ? '' : billDiscount}
+                onChange={(e) => {
+                  const d = e.target.value === '' ? 0 : Number(e.target.value);
+                  setBillDiscount(d);
+                  syncReceivedIfFull(Math.max(0, subtotal - d), paymentMethod);
+                }}
+              />
+              <InputField label="Bill Date" type="date" value={saleDate} onChange={(e) => setSaleDate(e.target.value)} />
             </div>
           )}
 
@@ -665,6 +675,12 @@ export const SalesView: React.FC = () => {
                     </div>
                   )}
                 </div>
+
+                {viewingInvoice.notes && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
+                    <strong>Note:</strong> {viewingInvoice.notes}
+                  </div>
+                )}
 
                 {/* Live Scannable UPI QR Code — only shown when bill has an unpaid balance! */}
                 {state.businessProfile.upiId && viewingInvoice.status === 'Completed' && viewingInvoice.pendingAmount > 0 && (() => {
@@ -747,7 +763,7 @@ export const SalesView: React.FC = () => {
                   const itemsText = viewingInvoice.items
                     .map((i) => `• ${i.quantity}× ${i.productName} = ${formatINR(i.lineTotal)}`)
                     .join('\n');
-                  const msg = `*${state.businessProfile.shopName}*\nBill: ${viewingInvoice.id} (${formatDateDDMMYYYY(viewingInvoice.saleDate)})\n\n${itemsText}\n\nTotal: *${formatINR(viewingInvoice.finalTotal)}*\nPaid: ${formatINR(viewingInvoice.amountReceived)}${viewingInvoice.pendingAmount > 0 ? `\nDue: *${formatINR(viewingInvoice.pendingAmount)}*` : ''}${state.businessProfile.upiId ? `\nUPI: ${state.businessProfile.upiId}` : ''}`;
+                  const msg = `*${state.businessProfile.shopName}*\nBill: ${viewingInvoice.id} (${formatDateDDMMYYYY(viewingInvoice.saleDate)})\n\n${itemsText}\n\nTotal: *${formatINR(viewingInvoice.finalTotal)}*\nPaid: ${formatINR(viewingInvoice.amountReceived)}${viewingInvoice.pendingAmount > 0 ? `\nDue: *${formatINR(viewingInvoice.pendingAmount)}*` : ''}${viewingInvoice.notes ? `\nNote: ${viewingInvoice.notes}` : ''}${state.businessProfile.upiId ? `\nUPI: ${state.businessProfile.upiId}` : ''}`;
                   openWhatsAppMessage(invoiceCustomer?.mobile, msg);
                   showToast('Opening WhatsApp...', 'info');
                 }}
