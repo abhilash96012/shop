@@ -150,12 +150,35 @@ export const ProductsView: React.FC = () => {
   const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 1024 * 1024) {
-      setFormError('Image should be smaller than 1 MB.');
-      return;
-    }
+    setFormError(null);
     const reader = new FileReader();
-    reader.onload = () => setImageUrl(String(reader.result || ''));
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        // Resize to lightweight thumbnail (~15-25 KB) so localStorage & cloud sync stay fast
+        const maxSize = 320;
+        let w = img.width;
+        let h = img.height;
+        if (w > h && w > maxSize) {
+          h = Math.round((h * maxSize) / w);
+          w = maxSize;
+        } else if (h > maxSize) {
+          w = Math.round((w * maxSize) / h);
+          h = maxSize;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h);
+          setImageUrl(canvas.toDataURL('image/jpeg', 0.72));
+        } else {
+          setImageUrl(String(reader.result || ''));
+        }
+      };
+      img.src = String(reader.result || '');
+    };
     reader.readAsDataURL(file);
   };
 
@@ -389,6 +412,32 @@ export const ProductsView: React.FC = () => {
               value={minStockLevel === 0 ? '' : minStockLevel}
               onChange={(e) => setMinStockLevel(e.target.value === '' ? 0 : Number(e.target.value))}
             />
+          </div>
+
+          {/* Compact Photo Picker (auto-compressed for fast storage & cloud sync) */}
+          <div className="flex items-center gap-3">
+            <div className="w-14 h-14 rounded-2xl bg-[#F2F6FB] border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+              {imageUrl ? (
+                <img src={imageUrl} alt="Product preview" className="w-full h-full object-cover" />
+              ) : (
+                <Package className="w-6 h-6 text-[#0F2A4A]/50" />
+              )}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <label className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#0F2A4A] hover:bg-slate-50 cursor-pointer">
+                {imageUrl ? 'Change Photo' : 'Add Photo (optional)'}
+                <input type="file" accept="image/*" onChange={handleImagePick} className="hidden" />
+              </label>
+              {imageUrl && (
+                <button
+                  type="button"
+                  onClick={() => setImageUrl('')}
+                  className="px-2.5 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 cursor-pointer"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
           </div>
 
           <button
