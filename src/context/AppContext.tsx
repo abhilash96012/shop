@@ -338,8 +338,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (async () => {
       const cloudUser = await getCloudSessionUser();
       if (!cloudUser || cancelled) return;
-      const pulled = await pullShopStateFromCloud();
+      const currentShopId = activeShopIdRef.current;
+      const pulled = await pullShopStateFromCloud(currentShopId);
       if (cancelled || !pulled.ok || !pulled.data) return;
+
+      // Sync any extra shops created on another device into Switch Shop registry
+      if (pulled.data.extraShops) {
+        const extras = pulled.data.extraShops;
+        for (const [extId, entry] of Object.entries(extras)) {
+          if (extId === currentShopId) continue;
+          const localCopy = await dbRepository.loadState(extId);
+          const localCopyTs = localCopy?.settings?.lastSyncedAt || '';
+          if (!localCopy || (entry.updatedAt && entry.updatedAt > localCopyTs)) {
+            await dbRepository.saveState(
+              { ...entry.state, settings: { ...entry.state.settings, lastSyncedAt: entry.updatedAt } },
+              extId
+            );
+          }
+        }
+        setShops((prev) => {
+          const next = [...prev];
+          let changed = false;
+          for (const [extId, entry] of Object.entries(extras)) {
+            if (!next.some((s) => s.id === extId)) {
+              next.push({ id: extId, name: entry.name, updatedAt: entry.updatedAt });
+              changed = true;
+            }
+          }
+          if (changed) saveShopRegistry({ activeShopId: currentShopId, shops: next });
+          return changed ? next : prev;
+        });
+      }
+
       const localTs = state.settings.lastSyncedAt || '';
       if (!localTs || pulled.data.updatedAt > localTs) {
         // Only auto-apply if remote timestamp is strictly newer
@@ -392,7 +422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       autoPushTimerRef.current = window.setTimeout(async () => {
         const cloudUser = await getCloudSessionUser();
         if (!cloudUser) return;
-        const res = await pushShopStateToCloud(state);
+        const res = await pushShopStateToCloud(state, shopId);
         if (res.ok && res.data?.updatedAt) {
           skipNextAutoPushRef.current = true;
           setState((prev) => ({

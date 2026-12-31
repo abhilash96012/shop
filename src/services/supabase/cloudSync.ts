@@ -47,18 +47,66 @@ export async function cloudSignOut(): Promise<void> {
   await client.auth.signOut();
 }
 
-export async function pushShopStateToCloud(state: AppDataState): Promise<CloudResult<{ updatedAt: string }>> {
+export interface CloudExtraShopEntry {
+  name: string;
+  state: AppDataState;
+  updatedAt: string;
+}
+
+type CloudEnvelope = AppDataState & {
+  __extraShops?: Record<string, CloudExtraShopEntry>;
+};
+
+export async function pushShopStateToCloud(
+  state: AppDataState,
+  shopId = 'default'
+): Promise<CloudResult<{ updatedAt: string }>> {
   const client = getSupabaseClient();
   if (!client) return { ok: false, error: 'Supabase is not connected.' };
   const { data: userData, error: userErr } = await client.auth.getUser();
   if (userErr || !userData.user) return { ok: false, error: 'Please sign in to Cloud first.' };
 
   const now = new Date().toISOString();
+
+  // Read existing envelope first so pushing one shop NEVER overwrites other shops
+  const { data: existingRow } = await client
+    .from('shop_states')
+    .select('shop_name, data')
+    .eq('owner_id', userData.user.id)
+    .maybeSingle();
+
+  const existingData = (existingRow?.data || {}) as CloudEnvelope;
+  const existingExtras: Record<string, CloudExtraShopEntry> = {
+    ...(existingData.__extraShops || {}),
+  };
+
+  let nextPayload: CloudEnvelope;
+  let nextShopName: string;
+
+  if (shopId === 'default') {
+    nextPayload = {
+      ...state,
+      ...(Object.keys(existingExtras).length > 0 ? { __extraShops: existingExtras } : {}),
+    };
+    nextShopName = state.businessProfile.shopName || 'My Shop';
+  } else {
+    existingExtras[shopId] = {
+      name: state.businessProfile.shopName || 'Shop',
+      state,
+      updatedAt: now,
+    };
+    nextPayload = {
+      ...existingData,
+      __extraShops: existingExtras,
+    };
+    nextShopName = String(existingRow?.shop_name || existingData.businessProfile?.shopName || 'My Shop');
+  }
+
   const { error } = await client.from('shop_states').upsert(
     {
       owner_id: userData.user.id,
-      shop_name: state.businessProfile.shopName || 'My Shop',
-      data: state,
+      shop_name: nextShopName,
+      data: nextPayload,
       updated_at: now,
     },
     { onConflict: 'owner_id' }
@@ -68,7 +116,15 @@ export async function pushShopStateToCloud(state: AppDataState): Promise<CloudRe
   return { ok: true, data: { updatedAt: now } };
 }
 
-export async function pullShopStateFromCloud(): Promise<CloudResult<{ state: AppDataState; updatedAt: string }>> {
+export async function pullShopStateFromCloud(
+  shopId = 'default'
+): Promise<
+  CloudResult<{
+    state: AppDataState;
+    updatedAt: string;
+    extraShops?: Record<string, CloudExtraShopEntry>;
+  }>
+> {
   const client = getSupabaseClient();
   if (!client) return { ok: false, error: 'Supabase is not connected.' };
   const { data: userData, error: userErr } = await client.auth.getUser();
@@ -84,8 +140,31 @@ export async function pullShopStateFromCloud(): Promise<CloudResult<{ state: App
   if (!data || !data.data) {
     return { ok: false, error: 'No cloud backup found yet. Tap "Push to Cloud" from your main phone first.' };
   }
+
+  const raw = data.data as CloudEnvelope;
+  const { __extraShops: extraShops, ...defaultStateOnly } = raw;
+
+  if (shopId !== 'default') {
+    const target = extraShops?.[shopId];
+    if (!target) {
+      return { ok: false, error: 'No cloud backup for this shop yet. Tap "Push to Cloud" to save it separately.' };
+    }
+    return {
+      ok: true,
+      data: {
+        state: target.state,
+        updatedAt: target.updatedAt || String(data.updated_at || new Date().toISOString()),
+        extraShops,
+      },
+    };
+  }
+
   return {
     ok: true,
-    data: { state: data.data as AppDataState, updatedAt: String(data.updated_at || new Date().toISOString()) },
+    data: {
+      state: defaultStateOnly as AppDataState,
+      updatedAt: String(data.updated_at || new Date().toISOString()),
+      extraShops,
+    },
   };
 }

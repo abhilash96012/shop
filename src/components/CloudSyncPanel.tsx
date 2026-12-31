@@ -15,7 +15,7 @@ import { formatDateTime } from '../utils/format';
 import { Badge, Button, ErrorBanner, InputField } from '../components/ui/Primitives';
 
 export const CloudSyncPanel: React.FC = () => {
-  const { state, updateSettings, restoreFromBackup, showToast } = useApp();
+  const { state, activeShopId, updateSettings, restoreFromBackup, showToast } = useApp();
   const [cfg, setCfg] = useState(() => getSupabaseConfig());
   const [urlInput, setUrlInput] = useState(cfg.url);
   const [anonInput, setAnonInput] = useState(cfg.anonKey);
@@ -93,7 +93,7 @@ export const CloudSyncPanel: React.FC = () => {
     setInfo(null);
     setBusy(true);
     try {
-      const res = await pushShopStateToCloud(state);
+      const res = await pushShopStateToCloud(state, activeShopId);
       if (!res.ok) {
         setError(res.error || 'Push failed.');
       } else {
@@ -112,7 +112,7 @@ export const CloudSyncPanel: React.FC = () => {
     setInfo(null);
     setBusy(true);
     try {
-      const res = await pullShopStateFromCloud();
+      const res = await pullShopStateFromCloud(activeShopId);
       if (!res.ok || !res.data) {
         setError(res.error || 'Pull failed.');
       } else {
@@ -226,6 +226,10 @@ export const CloudSyncPanel: React.FC = () => {
 
       {isConfigured && cloudUser && (
         <div className="card-surface p-4 space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-slate-700">Active Shop Sync</span>
+            <span className="font-bold text-[#0F2A4A] truncate max-w-[180px]">{state.businessProfile.shopName}</span>
+          </div>
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-slate-700">Last Cloud Sync</span>
             <span className="text-slate-500">{formatDateTime(state.settings.lastSyncedAt)}</span>
