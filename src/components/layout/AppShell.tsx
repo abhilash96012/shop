@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Bell,
   Box,
+  Calculator,
   FileBarChart2,
   Grid,
   Home,
@@ -35,6 +36,7 @@ const PAGE_TITLES: Record<ModuleKey, string> = {
   pnl: 'Profit & Loss',
   reports: 'Reports',
   notifications: 'Alerts',
+  calculator: 'Quantity Calculator',
   settings: 'Settings',
   more: 'More',
 };
@@ -60,6 +62,7 @@ const SIDEBAR_ITEMS: { id: ModuleKey; label: string; icon: React.ComponentType<{
   { id: 'areas', label: 'Areas', icon: MapPin },
   { id: 'pnl', label: 'Profit & Loss', icon: TrendingUp },
   { id: 'reports', label: 'Reports', icon: FileBarChart2 },
+  { id: 'calculator', label: 'Qty Calculator', icon: Calculator },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -84,6 +87,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     'pnl',
     'reports',
     'notifications',
+    'calculator',
     'settings',
   ].includes(activeModule);
 

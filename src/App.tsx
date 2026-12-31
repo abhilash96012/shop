@@ -19,6 +19,7 @@ import { ReportsView } from './modules/ReportsView';
 import { NotificationsView } from './modules/NotificationsView';
 import { SettingsView } from './modules/SettingsView';
 import { MoreView } from './modules/MoreView';
+import { QuantityCalcView } from './modules/QuantityCalcView';
 
 const AppRouter: React.FC = () => {
   const { isLoading, currentUser, activeModule } = useApp();
@@ -70,6 +71,8 @@ const AppRouter: React.FC = () => {
         return <ReportsView />;
       case 'notifications':
         return <NotificationsView />;
+      case 'calculator':
+        return <QuantityCalcView />;
       case 'settings':
         return <SettingsView />;
       case 'more':

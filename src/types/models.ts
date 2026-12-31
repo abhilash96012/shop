@@ -322,6 +322,7 @@ export type ModuleKey =
   | 'pnl'
   | 'reports'
   | 'notifications'
+  | 'calculator'
   | 'settings'
   | 'more';
 

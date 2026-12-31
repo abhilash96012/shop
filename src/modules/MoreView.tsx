@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Bell,
   Box,
+  Calculator,
   FileBarChart2,
   MapPin,
   ReceiptIndianRupee,
@@ -24,6 +25,7 @@ export const MoreView: React.FC = () => {
     tone: string;
     badge?: number;
   }[] = [
+    { id: 'calculator', title: 'Qty Calculator', icon: Calculator, tone: 'bg-teal-50 text-teal-700' },
     { id: 'customers', title: 'Shops & History', icon: Users, tone: 'bg-indigo-50 text-indigo-700' },
     { id: 'suppliers', title: 'Suppliers', icon: Truck, tone: 'bg-slate-100 text-slate-700' },
     { id: 'payments', title: 'Dues & Pay', icon: Wallet, tone: 'bg-emerald-50 text-emerald-700' },

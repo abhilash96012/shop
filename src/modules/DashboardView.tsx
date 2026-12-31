@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Calculator,
   Package,
   ReceiptIndianRupee,
   ShoppingBag,
@@ -193,6 +194,24 @@ export const DashboardView: React.FC = () => {
           );
         })}
       </div>
+
+      {/* 1-tap Quantity Calculator shortcut */}
+      <button
+        type="button"
+        onClick={() => navigateTo('calculator')}
+        className="w-full card-surface px-4 py-3 flex items-center justify-between gap-3 hover:border-[#0F2A4A]/30 active:scale-[0.99] transition-all cursor-pointer"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
+            <Calculator className="w-5 h-5" />
+          </div>
+          <div className="text-left">
+            <div className="text-xs font-extrabold text-slate-900">Quantity Calculator</div>
+            <div className="text-[11px] text-slate-500">Box → Pcs · Qty × Rate · ₹ → Qty</div>
+          </div>
+        </div>
+        <ArrowRight className="w-4 h-4 text-slate-400" />
+      </button>
 
       {/* 4 Essential Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
