@@ -16,7 +16,9 @@ import {
   ShoppingCart,
   Trash2,
   TrendingUp,
+  Upload,
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { useApp } from '../context/AppContext';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { PRODUCT_CATEGORIES, PURCHASE_SOURCES } from '../data/seedData';
@@ -1223,6 +1225,89 @@ export const ProductsView: React.FC = () => {
             }
           };
 
+          const handleBulkDownloadExcel = () => {
+            exportToExcel(
+              'Bulk Prices',
+              'products_bulk_prices',
+              rows.map((p) => ({
+                ID: p.id,
+                Item: p.name,
+                MRP: p.mrp ?? '',
+                'Buy Price': p.purchasePrice,
+                'Sell Price': p.sellingPrice,
+                Stock: p.stockQty,
+              }))
+            );
+            showToast('Price sheet Excel downloaded!', 'success');
+          };
+
+          const handleBulkUploadExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              try {
+                const data = new Uint8Array(reader.result as ArrayBuffer);
+                const wb = XLSX.read(data, { type: 'array' });
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
+                const nextEdits: Record<string, { mrp: string; buy: string; sell: string }> = {
+                  ...bulkEdits,
+                };
+                let matchedCount = 0;
+
+                for (const row of json) {
+                  const rowId = String(row['ID'] || row['id'] || '').trim();
+                  const rowName = String(row['Item'] || row['Name'] || row['item'] || row['name'] || '').trim().toLowerCase();
+                  const rawMrp = row['MRP'] ?? row['MRP (₹)'] ?? row['mrp'] ?? '';
+                  const rowMrpNum = String(rawMrp).trim() === '' ? 0 : Number(rawMrp) || 0;
+
+                  const prod = rowId
+                    ? state.products.find((p) => p.id === rowId)
+                    : state.products.find(
+                        (p) =>
+                          p.name.trim().toLowerCase() === rowName &&
+                          (p.mrp || 0) === rowMrpNum
+                      );
+                  if (!prod) continue;
+
+                  const buyRaw = row['Buy Price'] ?? row['Buy'] ?? row['BuyPrice'] ?? row['buy'];
+                  const sellRaw = row['Sell Price'] ?? row['Sell'] ?? row['SellPrice'] ?? row['Rate (₹)'] ?? row['sell'];
+                  const mrpStr = String(rawMrp).trim() === '' ? (prod.mrp ? String(prod.mrp) : '') : String(Number(rawMrp));
+                  const buyStr =
+                    buyRaw !== undefined && String(buyRaw).trim() !== ''
+                      ? String(Number(buyRaw))
+                      : String(prod.purchasePrice);
+                  const sellStr =
+                    sellRaw !== undefined && String(sellRaw).trim() !== ''
+                      ? String(Number(sellRaw))
+                      : String(prod.sellingPrice);
+
+                  if (
+                    mrpStr !== (prod.mrp ? String(prod.mrp) : '') ||
+                    Number(buyStr) !== prod.purchasePrice ||
+                    Number(sellStr) !== prod.sellingPrice
+                  ) {
+                    nextEdits[prod.id] = { mrp: mrpStr, buy: buyStr, sell: sellStr };
+                    matchedCount++;
+                  }
+                }
+
+                setBulkEdits(nextEdits);
+                showToast(
+                  matchedCount > 0
+                    ? `Loaded ${matchedCount} updated item(s) from Excel — review & tap Save!`
+                    : 'No price changes found in that Excel file.',
+                  matchedCount > 0 ? 'success' : 'info'
+                );
+              } catch {
+                showToast('Could not read Excel file. Use .xlsx, .xls or .csv.', 'error');
+              }
+            };
+            reader.readAsArrayBuffer(file);
+          };
+
           return (
             <div className="space-y-3">
               <SearchBar
@@ -1230,6 +1315,25 @@ export const ProductsView: React.FC = () => {
                 onChange={setBulkSearch}
                 placeholder="Filter items by name, category or MRP..."
               />
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBulkDownloadExcel}
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" /> Download Excel
+                </Button>
+                <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs rounded-xl min-h-[36px] font-semibold bg-[#E6EEF7] text-[#0F2A4A] border border-[#C9DAEC] hover:bg-sky-100 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" /> Upload Excel
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    onChange={handleBulkUploadExcel}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               {rows.length === 0 ? (
                 <EmptyState
                   icon={<Package className="w-6 h-6" />}
