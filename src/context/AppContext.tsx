@@ -158,6 +158,9 @@ interface AppContextValue {
   confirmPendingPurchase: (id: string) => ActionResult;
   cancelOrReturnPurchase: (id: string, newStatus: 'Cancelled' | 'Returned', reason: string) => ActionResult;
   deletePurchase: (id: string) => ActionResult;
+  restoreDeletedPurchase: (purchaseId: string) => ActionResult;
+  permanentlyDeletePurchase: (purchaseId: string) => ActionResult;
+  emptyPurchaseBin: () => void;
 
   // Inventory
   adjustStock: (input: {
@@ -1145,7 +1148,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (prod && prod.stockQty < item.quantity) {
             return {
               ok: false,
-              error: `Cannot delete: only ${prod.stockQty} of "${prod.name}" left in stock (need ${item.quantity} to reverse).`,
+              error: `Cannot move to bin: only ${prod.stockQty} of "${prod.name}" left in stock (need ${item.quantity} to reverse).`,
             };
           }
         }
@@ -1163,20 +1166,86 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
           }
         }
+        const linkedPayments = prev.payments.filter(
+          (pay) => pay.direction === 'supplier' && pay.referenceId === id
+        );
+        const linkedMovements = prev.stockMovements.filter((m) => m.referenceId === id);
+        const binRecord = {
+          id: purchase.id,
+          deletedAt: now,
+          purchase,
+          linkedPayments,
+          linkedMovements,
+        };
         return {
           ...prev,
           purchases: prev.purchases.filter((p) => p.id !== id),
+          deletedPurchases: [binRecord, ...(prev.deletedPurchases || [])],
           products: updatedProducts,
           payments: prev.payments.filter((pay) => !(pay.direction === 'supplier' && pay.referenceId === id)),
           stockMovements: prev.stockMovements.filter((m) => m.referenceId !== id),
-          syncQueue: [makeQueueItem('purchase', id, 'DELETE', `Deleted purchase ${id}`), ...prev.syncQueue],
+          syncQueue: [makeQueueItem('purchase', id, 'DELETE', `Moved purchase ${id} to bin`), ...prev.syncQueue],
         };
       });
-      showToast(`Purchase ${id} deleted${wasConfirmed ? ' & stock reversed' : ''}.`, 'info');
+      showToast(`Purchase ${id} moved to Bin${wasConfirmed ? ' & stock reversed' : ''}.`, 'info');
       return { ok: true };
     },
     [state.purchases, state.products, state.settings.allowNegativeStock, showToast]
   );
+
+  const restoreDeletedPurchase = useCallback(
+    (purchaseId: string): ActionResult => {
+      const rec = (state.deletedPurchases || []).find((p) => p.id === purchaseId);
+      if (!rec) return { ok: false, error: 'Deleted purchase not found.' };
+      const wasConfirmed = rec.purchase.status === 'Confirmed';
+      const now = new Date().toISOString();
+
+      setState((prev) => {
+        let updatedProducts = [...prev.products];
+        if (wasConfirmed) {
+          for (const item of rec.purchase.items) {
+            updatedProducts = updatedProducts.map((p) =>
+              p.id === item.productId
+                ? { ...p, stockQty: roundCurrency(p.stockQty + item.quantity), updatedAt: now }
+                : p
+            );
+          }
+        }
+        return {
+          ...prev,
+          purchases: [rec.purchase, ...prev.purchases.filter((p) => p.id !== purchaseId)],
+          deletedPurchases: (prev.deletedPurchases || []).filter((p) => p.id !== purchaseId),
+          products: updatedProducts,
+          payments: [...rec.linkedPayments, ...prev.payments],
+          stockMovements: [...rec.linkedMovements, ...prev.stockMovements],
+          syncQueue: [makeQueueItem('purchase', purchaseId, 'CREATE', `Restored purchase ${purchaseId}`), ...prev.syncQueue],
+        };
+      });
+      showToast(`Purchase ${purchaseId} restored!`, 'success');
+      return { ok: true };
+    },
+    [state.deletedPurchases, showToast]
+  );
+
+  const permanentlyDeletePurchase = useCallback(
+    (purchaseId: string): ActionResult => {
+      setState((prev) => ({
+        ...prev,
+        deletedPurchases: (prev.deletedPurchases || []).filter((p) => p.id !== purchaseId),
+      }));
+      showToast(`Purchase ${purchaseId} deleted forever.`, 'info');
+      return { ok: true };
+    },
+    [showToast]
+  );
+
+  const emptyPurchaseBin = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      deletedPurchases: [],
+    }));
+    showToast('Deleted purchases bin emptied.', 'info');
+  }, [showToast]);
 
   // --- INVENTORY ADJUSTMENTS ---
   const adjustStock = useCallback(
@@ -2131,6 +2200,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     confirmPendingPurchase,
     cancelOrReturnPurchase,
     deletePurchase,
+    restoreDeletedPurchase,
+    permanentlyDeletePurchase,
+    emptyPurchaseBin,
     adjustStock,
     createSale,
     updateSaleNotes,

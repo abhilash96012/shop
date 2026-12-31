@@ -342,6 +342,14 @@ export interface DeletedBillRecord {
   linkedMovements: StockMovement[];
 }
 
+export interface DeletedPurchaseRecord {
+  id: string;
+  deletedAt: string;
+  purchase: Purchase;
+  linkedPayments: PaymentRecord[];
+  linkedMovements: StockMovement[];
+}
+
 export interface AppDataState {
   version: number;
   isDemoSeeded: boolean;
@@ -353,6 +361,7 @@ export interface AppDataState {
   customers: Customer[];
   products: Product[];
   purchases: Purchase[];
+  deletedPurchases?: DeletedPurchaseRecord[];
   sales: Sale[];
   deletedBills?: DeletedBillRecord[];
   stockMovements: StockMovement[];

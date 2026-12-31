@@ -15,6 +15,7 @@ import { PURCHASE_SOURCES } from '../data/seedData';
 import type { DateRange, PaymentMethod, Purchase, PurchaseSource } from '../types/models';
 import {
   formatDateDDMMYYYY,
+  formatDateTime,
   formatINR,
   getDateRangeFromPreset,
   isDateInRange,
@@ -55,8 +56,17 @@ export const PurchasesView: React.FC = () => {
     updatePurchaseDetails,
     cancelOrReturnPurchase,
     deletePurchase,
+    restoreDeletedPurchase,
+    permanentlyDeletePurchase,
+    emptyPurchaseBin,
     recordPayment,
+    showToast,
   } = useApp();
+
+  const [showBin, setShowBin] = useState(false);
+  const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
+  const [binError, setBinError] = useState<string | null>(null);
+  const deletedPurchases = state.deletedPurchases || [];
 
   const [search, setSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState('ALL');
@@ -202,14 +212,20 @@ export const PurchasesView: React.FC = () => {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-extrabold text-slate-900">Purchases</h2>
           <p className="text-xs text-slate-500">Stock auto-adds when you save</p>
         </div>
-        <Button onClick={openNewForm}>
-          <Plus className="w-4 h-4" /> Add Buy
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => { setBinError(null); setShowBin(true); }}>
+            <Trash2 className="w-3.5 h-3.5 text-slate-600" />
+            Bin{deletedPurchases.length > 0 ? ` (${deletedPurchases.length})` : ''}
+          </Button>
+          <Button size="sm" onClick={openNewForm}>
+            <Plus className="w-4 h-4" /> Add Buy
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-2.5">
@@ -275,9 +291,23 @@ export const PurchasesView: React.FC = () => {
                   </div>
                 )}
               </div>
-              <div className="text-right shrink-0 space-y-0.5">
-                <div className="text-sm font-extrabold text-slate-900 tabular-nums">{formatINR(p.finalCost)}</div>
-                <PaymentStatusBadge status={p.paymentStatus} />
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="text-right space-y-0.5">
+                  <div className="text-sm font-extrabold text-slate-900 tabular-nums">{formatINR(p.finalCost)}</div>
+                  <PaymentStatusBadge status={p.paymentStatus} />
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDeleteTarget(p);
+                  }}
+                  className="p-2 rounded-xl text-red-500 hover:bg-red-50 cursor-pointer"
+                  aria-label={`Move purchase ${p.id} to bin`}
+                  title="Move to bin"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
             </div>
           ))}
@@ -652,7 +682,7 @@ export const PurchasesView: React.FC = () => {
 
             <div className="pt-2 border-t border-slate-100">
               <Button variant="danger" size="sm" fullWidth onClick={() => setDeleteTarget(viewing)}>
-                <Trash2 className="w-3.5 h-3.5" /> Delete Purchase Permanently
+                <Trash2 className="w-3.5 h-3.5" /> Move Purchase to Bin
               </Button>
             </div>
           </div>
@@ -662,13 +692,13 @@ export const PurchasesView: React.FC = () => {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         danger
-        title={`Delete ${deleteTarget?.id}?`}
+        title={`Move ${deleteTarget?.id} to Bin?`}
         message={
           deleteTarget?.status === 'Confirmed'
-            ? 'This permanently removes the purchase and its payments, and reverses the added stock.'
-            : 'This permanently removes this cancelled/returned purchase from your records.'
+            ? 'The purchase moves to the Deleted Purchases Bin and its added stock is reversed. You can restore it anytime from Bin.'
+            : 'This cancelled/returned purchase will move to the Deleted Purchases Bin. You can restore it anytime.'
         }
-        confirmLabel="Delete Purchase"
+        confirmLabel="Move to Bin"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) {
@@ -676,8 +706,102 @@ export const PurchasesView: React.FC = () => {
             if (res.ok) {
               setDeleteTarget(null);
               setViewing(null);
+            } else {
+              setDeleteTarget(null);
+              showToast(res.error || 'Could not move purchase to bin.', 'error');
             }
           }
+        }}
+      />
+
+      {/* Deleted Purchases Bin Modal */}
+      <ModalSheet
+        open={showBin}
+        onClose={() => setShowBin(false)}
+        title={`Deleted Purchases Bin (${deletedPurchases.length})`}
+        subtitle="Restore purchases anytime or delete forever"
+        maxWidthClass="sm:max-w-lg"
+      >
+        <div className="space-y-3">
+          {binError && <ErrorBanner message={binError} onDismiss={() => setBinError(null)} />}
+
+          {deletedPurchases.length === 0 ? (
+            <EmptyState
+              icon={<Trash2 className="w-6 h-6" />}
+              title="Bin is empty"
+              description="Deleted purchases are saved here safely so you can restore them anytime."
+            />
+          ) : (
+            <>
+              <div className="space-y-2">
+                {deletedPurchases.map((rec) => (
+                  <div key={rec.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-extrabold text-slate-900">{rec.purchase.supplierName}</span>
+                          <Badge tone="slate">{rec.purchase.id}</Badge>
+                          <Badge tone="navy">{rec.purchase.source}</Badge>
+                          {rec.purchase.status !== 'Confirmed' && <Badge tone="red">{rec.purchase.status}</Badge>}
+                        </div>
+                        <div className="text-[10.5px] text-slate-500 mt-0.5">
+                          Purchase date: {formatDateDDMMYYYY(rec.purchase.purchaseDate)} • Deleted: {formatDateTime(rec.deletedAt)}
+                        </div>
+                        <div className="text-[10.5px] text-slate-600 truncate mt-0.5">
+                          {rec.purchase.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
+                        </div>
+                        {rec.purchase.notes && (
+                          <div className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 inline-block max-w-full truncate">
+                            Note: {rec.purchase.notes}
+                          </div>
+                        )}
+                      </div>
+                      <div className="font-extrabold text-[#0F2A4A] tabular-nums shrink-0">
+                        {formatINR(rec.purchase.finalCost)}
+                      </div>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        variant="success"
+                        size="sm"
+                        fullWidth
+                        onClick={() => {
+                          setBinError(null);
+                          const res = restoreDeletedPurchase(rec.id);
+                          if (!res.ok) setBinError(res.error || 'Could not restore purchase.');
+                        }}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" /> Restore
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => permanentlyDeletePurchase(rec.id)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Delete Forever
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <Button variant="outline" size="sm" fullWidth onClick={() => setConfirmEmptyBin(true)}>
+                <Trash2 className="w-3.5 h-3.5 text-red-600" /> Empty Bin ({deletedPurchases.length})
+              </Button>
+            </>
+          )}
+        </div>
+      </ModalSheet>
+
+      <ConfirmDialog
+        open={confirmEmptyBin}
+        danger
+        title="Empty Deleted Purchases Bin?"
+        message="This permanently removes all purchases inside the bin. They cannot be restored after this."
+        confirmLabel="Empty Bin"
+        onCancel={() => setConfirmEmptyBin(false)}
+        onConfirm={() => {
+          emptyPurchaseBin();
+          setConfirmEmptyBin(false);
         }}
       />
 
