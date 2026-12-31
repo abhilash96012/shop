@@ -101,9 +101,9 @@ export const InventoryView: React.FC = () => {
     <div className="space-y-4 animate-fade-in-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Inventory Management</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">Stock</h2>
           <p className="text-xs text-slate-500">
-            Real-time stock levels, damages, returns & full audit log
+            See what is left, add stock, or mark damaged items
           </p>
         </div>
         <Button onClick={() => openAdjustModal()}>
@@ -114,25 +114,25 @@ export const InventoryView: React.FC = () => {
       {/* Valuation Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="card-surface p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Stock Value (WAC)</div>
+          <div className="text-[11px] font-semibold text-slate-500">Stock Cost Value</div>
           <div className="text-sm sm:text-base font-extrabold text-[#0F2A4A] tabular-nums mt-0.5">
             {formatINR(invSummary.totalStockValue)}
           </div>
         </div>
         <div className="card-surface p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Retail Value</div>
+          <div className="text-[11px] font-semibold text-slate-500">If All Sold</div>
           <div className="text-sm sm:text-base font-extrabold text-emerald-700 tabular-nums mt-0.5">
             {formatINR(invSummary.potentialRetailValue)}
           </div>
         </div>
         <div className="card-surface p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Total Units</div>
+          <div className="text-[11px] font-semibold text-slate-500">Total Items</div>
           <div className="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums mt-0.5">
             {formatIndianNumber(invSummary.totalStockUnits)}
           </div>
         </div>
         <div className="card-surface p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Alerts</div>
+          <div className="text-[11px] font-semibold text-slate-500">Need Restock</div>
           <div className="text-sm sm:text-base font-extrabold text-red-600 tabular-nums mt-0.5">
             {invSummary.outOfStockProducts.length} out • {invSummary.lowStockProducts.length} low
           </div>
@@ -223,7 +223,7 @@ export const InventoryView: React.FC = () => {
                   </Badge>
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  Min: {p.minStockLevel} {p.unit} • WAC: {formatINR(p.weightedAvgCost, true)} • Stock Val: {formatINR(Math.max(0, p.stockQty) * p.weightedAvgCost)}
+                  Min: {p.minStockLevel} {p.unit} • Buy: {formatINR(p.weightedAvgCost, true)} • Value: {formatINR(Math.max(0, p.stockQty) * p.weightedAvgCost)}
                 </div>
               </div>
               <div className="flex items-center gap-2.5 shrink-0">

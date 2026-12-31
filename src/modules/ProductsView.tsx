@@ -420,15 +420,15 @@ export const ProductsView: React.FC = () => {
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="rounded-xl bg-slate-50 p-2.5">
-                <div className="text-[10.5px] text-slate-500 font-semibold">WAC Cost</div>
+                <div className="text-[10.5px] text-slate-500 font-semibold">Buy Cost</div>
                 <div className="text-sm font-extrabold text-slate-900 tabular-nums">{formatINR(viewing.weightedAvgCost, true)}</div>
               </div>
               <div className="rounded-xl bg-[#F2F6FB] p-2.5">
-                <div className="text-[10.5px] text-slate-500 font-semibold">Selling Price</div>
+                <div className="text-[10.5px] text-slate-500 font-semibold">Sell Price</div>
                 <div className="text-sm font-extrabold text-[#0F2A4A] tabular-nums">{formatINR(viewing.sellingPrice)}</div>
               </div>
               <div className="rounded-xl bg-emerald-50 p-2.5">
-                <div className="text-[10.5px] text-emerald-700 font-semibold">Available</div>
+                <div className="text-[10.5px] text-emerald-700 font-semibold">In Stock</div>
                 <div className="text-sm font-extrabold text-emerald-700 tabular-nums">{viewing.stockQty} {viewing.unit}</div>
               </div>
             </div>

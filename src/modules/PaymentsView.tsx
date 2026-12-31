@@ -110,9 +110,9 @@ export const PaymentsView: React.FC = () => {
   return (
     <div className="space-y-4 animate-fade-in-up">
       <div>
-        <h2 className="text-lg font-extrabold text-slate-900">Payment Tracking</h2>
+        <h2 className="text-lg font-extrabold text-slate-900">Dues & Payments</h2>
         <p className="text-xs text-slate-500">
-          Credit sales are tracked separately and never counted as cash until received
+          Money to collect from shops & money to pay suppliers
         </p>
       </div>
 
