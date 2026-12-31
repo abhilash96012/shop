@@ -17,6 +17,7 @@
     "@capacitor/core": "^7.0.1",
     "@capacitor/network": "^7.0.1",
     "@supabase/supabase-js": "^2.121.0",
+    "html5-qrcode": "^2.3.9",
     "jspdf": "^2.5.2",
     "jspdf-autotable": "^3.8.4",
     "lucide-react": "^0.475.0",

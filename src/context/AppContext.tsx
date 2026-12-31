@@ -153,6 +153,7 @@ interface AppContextValue {
 
   // Products
   saveProduct: (input: Omit<Product, 'id' | 'syncStatus' | 'updatedAt' | 'createdAt' | 'weightedAvgCost'> & { id?: string; weightedAvgCost?: number }) => ActionResult;
+  bulkUpdateProductPrices: (updates: { id: string; mrp?: number; purchasePrice: number; sellingPrice: number }[]) => ActionResult;
   deleteProduct: (id: string) => ActionResult;
   restoreDeletedProduct: (productId: string) => ActionResult;
   permanentlyDeleteProduct: (productId: string) => ActionResult;
@@ -823,6 +824,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { ok: true, id };
     },
     [state.products, showToast]
+  );
+
+  const bulkUpdateProductPrices = useCallback(
+    (updates: { id: string; mrp?: number; purchasePrice: number; sellingPrice: number }[]): ActionResult => {
+      if (updates.length === 0) return { ok: false, error: 'No price changes to save.' };
+      const updateMap = new Map(updates.map((u) => [u.id, u]));
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        products: prev.products.map((p) => {
+          const u = updateMap.get(p.id);
+          if (!u) return p;
+          const nextBuy = roundCurrency(Math.max(0, u.purchasePrice));
+          const nextSell = roundCurrency(Math.max(0, u.sellingPrice));
+          const nextMrp = u.mrp && u.mrp > 0 ? roundCurrency(u.mrp) : undefined;
+          return {
+            ...p,
+            mrp: nextMrp,
+            purchasePrice: nextBuy,
+            weightedAvgCost: nextBuy,
+            sellingPrice: nextSell,
+            syncStatus: 'pending_sync',
+            updatedAt: now,
+          };
+        }),
+      }));
+      showToast(`Updated prices for ${updates.length} ${updates.length === 1 ? 'item' : 'items'}!`, 'success');
+      return { ok: true };
+    },
+    [showToast]
   );
 
   const deleteProduct = useCallback(
@@ -2447,6 +2478,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updateEmployee,
     hasPermission,
     saveProduct,
+    bulkUpdateProductPrices,
     deleteProduct,
     restoreDeletedProduct,
     permanentlyDeleteProduct,

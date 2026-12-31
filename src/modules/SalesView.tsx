@@ -8,6 +8,7 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  ScanBarcode,
   ShoppingBag,
   Trash2,
   XCircle,
@@ -15,6 +16,7 @@ import {
 import { useApp } from '../context/AppContext';
 import type { DateRange, PaymentMethod, Sale } from '../types/models';
 import { QRCodeSVG } from 'qrcode.react';
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { OrdersPanel } from '../components/OrdersPanel';
 import { SoldItemsBreakdown } from '../components/SoldItemsBreakdown';
 import { exportInvoicePDF } from '../utils/export';
@@ -80,6 +82,7 @@ export const SalesView: React.FC = () => {
   const [quickCustMobile, setQuickCustMobile] = useState('');
   const [quickCustAreaId, setQuickCustAreaId] = useState('');
   const [quickCustError, setQuickCustError] = useState<string | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
   const [showBin, setShowBin] = useState(false);
   const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
   const [binError, setBinError] = useState<string | null>(null);
@@ -529,15 +532,24 @@ export const SalesView: React.FC = () => {
 
           {/* Items with BIG + / - buttons */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-800">Items</label>
-              <button
-                type="button"
-                onClick={addLine}
-                className="text-xs font-bold text-[#0E9F6E] inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add Item
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowScanner(true)}
+                  className="text-xs font-bold text-[#0F2A4A] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <ScanBarcode className="w-3.5 h-3.5" /> Scan
+                </button>
+                <button
+                  type="button"
+                  onClick={addLine}
+                  className="text-xs font-bold text-[#0E9F6E] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Item
+                </button>
+              </div>
             </div>
 
             {lines.map((line, idx) => {
@@ -1118,6 +1130,43 @@ export const SalesView: React.FC = () => {
           </div>
         </div>
       </ModalSheet>
+
+      <BarcodeScannerModal
+        open={showScanner}
+        onClose={() => setShowScanner(false)}
+        title="Scan Item to Add to Bill"
+        onScan={(code) => {
+          const clean = code.trim().toLowerCase();
+          const prod = state.products.find((p) => (p.sku || '').trim().toLowerCase() === clean);
+          if (!prod) {
+            showToast(`No product with barcode "${code}". Link it in Products first.`, 'error');
+            return;
+          }
+          const existingIdx = lines.findIndex((l) => l.productId === prod.id);
+          let nextLines: SaleDraftItem[];
+          if (existingIdx >= 0) {
+            nextLines = lines.map((l, i) =>
+              i === existingIdx ? { ...l, quantity: l.quantity + 1 } : l
+            );
+          } else {
+            nextLines = [
+              ...lines,
+              {
+                productId: prod.id,
+                quantity: 1,
+                sellingPrice: getLastPriceForShop(customerId, prod.id).price,
+                discount: 0,
+              },
+            ];
+          }
+          setLines(nextLines);
+          const nextTotal = roundCurrency(
+            Math.max(0, nextLines.reduce((a, l) => a + l.quantity * l.sellingPrice - l.discount, 0) - billDiscount)
+          );
+          syncReceivedIfFull(nextTotal, paymentMethod);
+          showToast(`Added ${formatProductLabel(prod.name, prod.mrp)}`, 'success');
+        }}
+      />
     </div>
   );
 };

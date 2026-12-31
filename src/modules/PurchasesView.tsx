@@ -6,12 +6,14 @@ import {
   Plus,
   Repeat,
   RotateCcw,
+  ScanBarcode,
   ShoppingCart,
   Trash2,
   Upload,
   XCircle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { PURCHASE_SOURCES } from '../data/seedData';
 import type { DateRange, PaymentMethod, Purchase, PurchaseSource } from '../types/models';
 import {
@@ -70,6 +72,7 @@ export const PurchasesView: React.FC = () => {
   const [quickSupName, setQuickSupName] = useState('');
   const [quickSupPhone, setQuickSupPhone] = useState('');
   const [quickSupError, setQuickSupError] = useState<string | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
 
   const [showBin, setShowBin] = useState(false);
   const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
@@ -458,11 +461,20 @@ export const PurchasesView: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-800">Items Bought</label>
-              <button type="button" onClick={addLine} className="text-xs font-bold text-[#0F2A4A] inline-flex items-center gap-1 cursor-pointer">
-                <Plus className="w-3.5 h-3.5" /> Add Item
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowScanner(true)}
+                  className="text-xs font-bold text-emerald-700 inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <ScanBarcode className="w-3.5 h-3.5" /> Scan
+                </button>
+                <button type="button" onClick={addLine} className="text-xs font-bold text-[#0F2A4A] inline-flex items-center gap-1 cursor-pointer">
+                  <Plus className="w-3.5 h-3.5" /> Add Item
+                </button>
+              </div>
             </div>
             {lines.map((line, idx) => (
               <div key={idx} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2">
@@ -973,6 +985,45 @@ export const PurchasesView: React.FC = () => {
           </div>
         </div>
       </ModalSheet>
+
+      <BarcodeScannerModal
+        open={showScanner}
+        onClose={() => setShowScanner(false)}
+        title="Scan Item to Add to Purchase"
+        onScan={(code) => {
+          const clean = code.trim().toLowerCase();
+          const prod = state.products.find((p) => (p.sku || '').trim().toLowerCase() === clean);
+          if (!prod) {
+            showToast(`No product with barcode "${code}". Link it in Products first.`, 'error');
+            return;
+          }
+          const existingIdx = lines.findIndex((l) => l.productId === prod.id);
+          let next: LineDraft[];
+          if (existingIdx >= 0) {
+            next = lines.map((l, i) =>
+              i === existingIdx ? { ...l, quantity: l.quantity + 1 } : l
+            );
+          } else {
+            next = [
+              ...lines,
+              {
+                productId: prod.id,
+                quantity: 1,
+                unitPrice: prod.purchasePrice,
+                pcsPerBox: prod.pcsPerBox,
+              },
+            ];
+          }
+          setLines(next);
+          if (paymentMethod !== 'Credit') {
+            const sum = roundCurrency(
+              Math.max(0, next.reduce((a, l) => a + l.quantity * l.unitPrice, 0) + deliveryCharges - discount)
+            );
+            setAmountPaid(sum);
+          }
+          showToast(`Added ${formatProductLabel(prod.name, prod.mrp)}`, 'success');
+        }}
+      />
     </div>
   );
 };

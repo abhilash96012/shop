@@ -11,12 +11,14 @@ import {
   Package,
   Plus,
   RotateCcw,
+  ScanBarcode,
   ShoppingBag,
   ShoppingCart,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { PRODUCT_CATEGORIES, PURCHASE_SOURCES } from '../data/seedData';
 import type { Product, PurchaseSource } from '../types/models';
 import { computeProductPerformance } from '../utils/calculations';
@@ -44,6 +46,7 @@ export const ProductsView: React.FC = () => {
     state,
     hasPermission,
     saveProduct,
+    bulkUpdateProductPrices,
     deleteProduct,
     restoreDeletedProduct,
     permanentlyDeleteProduct,
@@ -51,6 +54,12 @@ export const ProductsView: React.FC = () => {
     navigateTo,
     showToast,
   } = useApp();
+  const [scanMode, setScanMode] = useState<'search' | 'form' | null>(null);
+  const [showBulkPrices, setShowBulkPrices] = useState(false);
+  const [bulkSearch, setBulkSearch] = useState('');
+  const [bulkEdits, setBulkEdits] = useState<
+    Record<string, { mrp: string; buy: string; sell: string }>
+  >({});
   const [showBin, setShowBin] = useState(false);
   const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
   const [binError, setBinError] = useState<string | null>(null);
@@ -365,15 +374,15 @@ export const ProductsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick Tools Strip: Reorder List + Shareable Price List */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* Quick Tools Strip: Reorder List + Price List + Bulk Prices */}
+      <div className="grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={openReorderList}
-          className="card-surface px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold text-[#0F2A4A] hover:border-[#0F2A4A]/30 cursor-pointer"
+          className="card-surface px-2 py-2.5 flex items-center justify-center gap-1 text-[11.5px] font-bold text-[#0F2A4A] hover:border-[#0F2A4A]/30 cursor-pointer whitespace-nowrap"
         >
-          <ListChecks className="w-4 h-4 text-amber-600" />
-          Reorder List{lowOrOutProducts.length > 0 ? ` (${lowOrOutProducts.length})` : ''}
+          <ListChecks className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+          Reorder{lowOrOutProducts.length > 0 ? ` (${lowOrOutProducts.length})` : ''}
         </button>
         <button
           type="button"
@@ -381,17 +390,41 @@ export const ProductsView: React.FC = () => {
             setPriceListSearch('');
             setShowPriceList(true);
           }}
-          className="card-surface px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold text-[#0F2A4A] hover:border-[#0F2A4A]/30 cursor-pointer"
+          className="card-surface px-2 py-2.5 flex items-center justify-center gap-1 text-[11.5px] font-bold text-[#0F2A4A] hover:border-[#0F2A4A]/30 cursor-pointer whitespace-nowrap"
         >
-          <FileText className="w-4 h-4 text-emerald-700" />
+          <FileText className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
           Price List
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setBulkSearch('');
+            setBulkEdits({});
+            setShowBulkPrices(true);
+          }}
+          className="card-surface px-2 py-2.5 flex items-center justify-center gap-1 text-[11.5px] font-bold text-[#0F2A4A] hover:border-[#0F2A4A]/30 cursor-pointer whitespace-nowrap"
+        >
+          <Edit2 className="w-3.5 h-3.5 text-[#0F2A4A] shrink-0" />
+          Bulk Prices
         </button>
       </div>
 
       {/* Filters */}
       <div className="space-y-2.5">
         <div className="flex flex-col sm:flex-row gap-2">
-          <SearchBar value={search} onChange={setSearch} placeholder="Search product, brand, SKU..." />
+          <div className="flex items-center gap-2 flex-1">
+            <SearchBar value={search} onChange={setSearch} placeholder="Search product, MRP, barcode..." />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-11 px-3 shrink-0"
+              onClick={() => setScanMode('search')}
+              title="Scan product barcode"
+            >
+              <ScanBarcode className="w-4 h-4 text-[#0F2A4A]" />
+            </Button>
+          </div>
           <div className="grid grid-cols-2 gap-2 sm:w-80">
             <select
               value={categoryFilter}
@@ -640,6 +673,26 @@ export const ProductsView: React.FC = () => {
 
           {showMoreFields && (
             <div className="space-y-3 pt-1">
+              <div className="flex items-end gap-2">
+                <div className="flex-1 min-w-0">
+                  <InputField
+                    label="Barcode / SKU (optional)"
+                    value={sku}
+                    onChange={(e) => setSku(e.target.value)}
+                    placeholder="Scan or type barcode"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-11 px-3 shrink-0"
+                  onClick={() => setScanMode('form')}
+                  title="Scan barcode into SKU"
+                >
+                  <ScanBarcode className="w-4 h-4 text-[#0F2A4A]" /> Scan
+                </Button>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <InputField label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Pcs / Pack / Bottle" />
                 <InputField
@@ -1107,6 +1160,188 @@ export const ProductsView: React.FC = () => {
           )}
         </div>
       </ModalSheet>
+
+      {/* Fast Bulk Price Update Modal */}
+      <ModalSheet
+        open={showBulkPrices}
+        onClose={() => setShowBulkPrices(false)}
+        title="Bulk Price Update"
+        subtitle="Edit MRP, Buy & Sell price of multiple items at once"
+        maxWidthClass="sm:max-w-2xl"
+      >
+        {(() => {
+          const q = bulkSearch.trim().toLowerCase();
+          const rows = [...state.products]
+            .filter(
+              (p) =>
+                !q ||
+                p.name.toLowerCase().includes(q) ||
+                p.category.toLowerCase().includes(q) ||
+                (p.mrp ? String(p.mrp).includes(q) : false)
+            )
+            .sort((a, b) => a.name.localeCompare(b.name));
+          const changedIds = Object.keys(bulkEdits);
+
+          const updateRowField = (
+            p: Product,
+            field: 'mrp' | 'buy' | 'sell',
+            value: string
+          ) => {
+            setBulkEdits((prev) => {
+              const base = prev[p.id] || {
+                mrp: p.mrp ? String(p.mrp) : '',
+                buy: String(p.purchasePrice),
+                sell: String(p.sellingPrice),
+              };
+              return { ...prev, [p.id]: { ...base, [field]: value } };
+            });
+          };
+
+          const handleBulkSave = () => {
+            const updates = changedIds
+              .map((id) => {
+                const p = state.products.find((x) => x.id === id);
+                const e = bulkEdits[id];
+                if (!p || !e) return null;
+                return {
+                  id,
+                  mrp: e.mrp.trim() === '' ? undefined : Number(e.mrp),
+                  purchasePrice: e.buy.trim() === '' ? 0 : Number(e.buy),
+                  sellingPrice: e.sell.trim() === '' ? 0 : Number(e.sell),
+                };
+              })
+              .filter(Boolean) as {
+              id: string;
+              mrp?: number;
+              purchasePrice: number;
+              sellingPrice: number;
+            }[];
+            const res = bulkUpdateProductPrices(updates);
+            if (res.ok) {
+              setBulkEdits({});
+              setShowBulkPrices(false);
+            }
+          };
+
+          return (
+            <div className="space-y-3">
+              <SearchBar
+                value={bulkSearch}
+                onChange={setBulkSearch}
+                placeholder="Filter items by name, category or MRP..."
+              />
+              {rows.length === 0 ? (
+                <EmptyState
+                  icon={<Package className="w-6 h-6" />}
+                  title="No products found"
+                  description="Add products first to update prices in bulk."
+                />
+              ) : (
+                <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5">
+                  {rows.map((p) => {
+                    const edited = bulkEdits[p.id];
+                    const valMrp = edited ? edited.mrp : p.mrp ? String(p.mrp) : '';
+                    const valBuy = edited ? edited.buy : String(p.purchasePrice);
+                    const valSell = edited ? edited.sell : String(p.sellingPrice);
+                    return (
+                      <div
+                        key={p.id}
+                        className={`rounded-xl border p-2.5 space-y-2 ${
+                          edited
+                            ? 'border-[#0F2A4A]/40 bg-[#F2F6FB]'
+                            : 'border-slate-200 bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-bold text-slate-900 truncate">
+                            {formatProductLabel(p.name, p.mrp)}
+                          </span>
+                          <span className="text-[10.5px] text-slate-500 shrink-0">
+                            {p.stockQty} {p.unit}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <label className="text-[10px] font-semibold text-slate-500">MRP (₹)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              placeholder="-"
+                              value={valMrp}
+                              onChange={(e) => updateRowField(p, 'mrp', e.target.value)}
+                              className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-semibold text-slate-500">Buy (₹)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              placeholder="0"
+                              value={valBuy}
+                              onChange={(e) => updateRowField(p, 'buy', e.target.value)}
+                              className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold tabular-nums"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-semibold text-slate-500">Sell (₹)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              placeholder="0"
+                              value={valSell}
+                              onChange={(e) => updateRowField(p, 'sell', e.target.value)}
+                              className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-[#0F2A4A] tabular-nums"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <Button
+                fullWidth
+                disabled={changedIds.length === 0}
+                onClick={handleBulkSave}
+              >
+                Save {changedIds.length} {changedIds.length === 1 ? 'Change' : 'Changes'}
+              </Button>
+            </div>
+          );
+        })()}
+      </ModalSheet>
+
+      {/* Barcode / QR Camera Scanner Modal */}
+      <BarcodeScannerModal
+        open={Boolean(scanMode)}
+        onClose={() => setScanMode(null)}
+        title={scanMode === 'form' ? 'Scan Product Barcode' : 'Find / Add by Barcode'}
+        onScan={(code) => {
+          const clean = code.trim();
+          if (scanMode === 'form') {
+            setSku(clean);
+            showToast(`Barcode ${clean} attached!`, 'success');
+            return;
+          }
+          const matched = state.products.find(
+            (p) => (p.sku || '').trim().toLowerCase() === clean.toLowerCase()
+          );
+          if (matched) {
+            setViewing(matched);
+            showToast(`Found: ${formatProductLabel(matched.name, matched.mrp)}`, 'success');
+          } else {
+            openAdd();
+            setSku(clean);
+            setShowMoreFields(true);
+            showToast(`New barcode ${clean} — enter item details & save.`, 'info');
+          }
+        }}
+      />
     </div>
   );
 };
