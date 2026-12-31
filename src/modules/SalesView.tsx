@@ -45,9 +45,12 @@ import {
 
 interface SaleDraftItem {
   productId: string;
-  quantity: number;
+  quantity: number; // Always total pieces stored on the bill
   sellingPrice: number;
   discount: number;
+  entryMode?: 'pcs' | 'box';
+  boxes?: number;
+  pcsPerBox?: number;
 }
 
 export const SalesView: React.FC = () => {
@@ -405,38 +408,113 @@ export const SalesView: React.FC = () => {
                   </div>
 
                   <div className="flex items-center justify-between gap-2">
-                    {/* Big Qty Stepper */}
-                    <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1">
-                      <button
-                        type="button"
-                        onClick={() => updateLine(idx, { quantity: Math.max(1, line.quantity - 1) })}
-                        className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700 cursor-pointer active:scale-95"
-                      >
-                        <Minus className="w-4 h-4" />
-                      </button>
-                      <input
-                        type="number"
-                        min="1"
-                        value={line.quantity}
-                        onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) })}
-                        className="w-12 text-center text-sm font-extrabold focus:outline-none tabular-nums"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => updateLine(idx, { quantity: line.quantity + 1 })}
-                        className="w-8 h-8 rounded-lg bg-[#0F2A4A] text-white flex items-center justify-center cursor-pointer active:scale-95"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
+                    <div className="flex items-center gap-1.5">
+                      {/* Pcs / Box Toggle */}
+                      <div className="flex bg-white border border-slate-200 rounded-lg p-0.5 text-[10px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => updateLine(idx, { entryMode: 'pcs' })}
+                          className={`px-2 py-1 rounded-md cursor-pointer ${(line.entryMode || 'pcs') === 'pcs' ? 'bg-[#0F2A4A] text-white' : 'text-slate-500'}`}
+                        >
+                          Pcs
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const ppb = line.pcsPerBox || 12;
+                            const bx = line.boxes || 1;
+                            updateLine(idx, { entryMode: 'box', boxes: bx, pcsPerBox: ppb, quantity: bx * ppb });
+                          }}
+                          className={`px-2 py-1 rounded-md cursor-pointer ${line.entryMode === 'box' ? 'bg-[#0F2A4A] text-white' : 'text-slate-500'}`}
+                        >
+                          Box
+                        </button>
+                      </div>
+
+                      {line.entryMode === 'box' ? (
+                        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-1.5 py-1 text-xs">
+                          <input
+                            type="number"
+                            min="1"
+                            value={line.boxes ?? 1}
+                            onChange={(e) => {
+                              const bx = Math.max(1, Number(e.target.value) || 1);
+                              const ppb = line.pcsPerBox || 12;
+                              updateLine(idx, { boxes: bx, quantity: bx * ppb });
+                            }}
+                            className="w-10 text-center font-extrabold focus:outline-none tabular-nums"
+                            aria-label="Boxes"
+                          />
+                          <span className="text-slate-400 font-bold">×</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={line.pcsPerBox ?? 12}
+                            onChange={(e) => {
+                              const ppb = Math.max(1, Number(e.target.value) || 1);
+                              const bx = line.boxes || 1;
+                              updateLine(idx, { pcsPerBox: ppb, quantity: bx * ppb });
+                            }}
+                            className="w-10 text-center font-extrabold focus:outline-none tabular-nums"
+                            aria-label="Pieces per box"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1">
+                          <button
+                            type="button"
+                            onClick={() => updateLine(idx, { quantity: Math.max(1, line.quantity - 1) })}
+                            className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700 cursor-pointer active:scale-95"
+                          >
+                            <Minus className="w-4 h-4" />
+                          </button>
+                          <input
+                            type="number"
+                            min="1"
+                            value={line.quantity}
+                            onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) })}
+                            className="w-11 text-center text-sm font-extrabold focus:outline-none tabular-nums"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => updateLine(idx, { quantity: line.quantity + 1 })}
+                            className="w-8 h-8 rounded-lg bg-[#0F2A4A] text-white flex items-center justify-center cursor-pointer active:scale-95"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="text-right">
+                    <div className="text-right shrink-0">
                       <div className="text-sm font-extrabold text-[#0F2A4A] tabular-nums">
                         {formatINR(line.quantity * line.sellingPrice)}
                       </div>
-                      <div className="text-[10.5px] text-slate-500">₹{line.sellingPrice} each</div>
+                      <div className="text-[10.5px] text-slate-500">
+                        {line.entryMode === 'box' ? `= ${line.quantity} pcs × ₹${line.sellingPrice}` : `₹${line.sellingPrice} each`}
+                      </div>
                     </div>
                   </div>
+                  {line.entryMode === 'box' && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="text-[10px] text-slate-400 font-semibold mr-0.5">Pcs/box:</span>
+                      {[6, 10, 12, 20, 24, 30, 50].map((ppb) => (
+                        <button
+                          key={ppb}
+                          type="button"
+                          onClick={() => {
+                            const bx = line.boxes || 1;
+                            updateLine(idx, { pcsPerBox: ppb, quantity: bx * ppb });
+                          }}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                            (line.pcsPerBox || 12) === ppb ? 'bg-[#0F2A4A] text-white' : 'bg-white border border-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {ppb}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {prod && prod.stockQty < line.quantity && !state.settings.allowNegativeStock && (
                     <p className="text-[11px] font-bold text-red-600">Only {prod.stockQty} left in stock!</p>
                   )}

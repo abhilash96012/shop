@@ -39,8 +39,11 @@ import {
 
 interface LineDraft {
   productId: string;
-  quantity: number;
+  quantity: number; // Always total pieces stored on the purchase
   unitPrice: number;
+  entryMode?: 'pcs' | 'box';
+  boxes?: number;
+  pcsPerBox?: number;
 }
 
 export const PurchasesView: React.FC = () => {
@@ -311,35 +314,103 @@ export const PurchasesView: React.FC = () => {
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="text-[10px] font-semibold text-slate-500">Qty</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={line.quantity}
-                      onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) })}
-                      className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold"
-                    />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex bg-white border border-slate-200 rounded-lg p-0.5 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => updateLine(idx, { entryMode: 'pcs' })}
+                      className={`px-2 py-0.5 rounded-md cursor-pointer ${(line.entryMode || 'pcs') === 'pcs' ? 'bg-[#0F2A4A] text-white' : 'text-slate-500'}`}
+                    >
+                      Pcs
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ppb = line.pcsPerBox || 12;
+                        const bx = line.boxes || 1;
+                        updateLine(idx, { entryMode: 'box', boxes: bx, pcsPerBox: ppb, quantity: bx * ppb });
+                      }}
+                      className={`px-2 py-0.5 rounded-md cursor-pointer ${line.entryMode === 'box' ? 'bg-[#0F2A4A] text-white' : 'text-slate-500'}`}
+                    >
+                      Box
+                    </button>
                   </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-slate-500">Price / Pc (₹)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={line.unitPrice}
-                      onChange={(e) => updateLine(idx, { unitPrice: Number(e.target.value) })}
-                      className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-slate-500">Total</label>
-                    <div className="h-9 rounded-lg bg-white border border-slate-200 px-2 flex items-center text-xs font-extrabold text-[#0F2A4A] tabular-nums">
-                      {formatINR(line.quantity * line.unitPrice)}
+                  {line.entryMode === 'box' && (
+                    <span className="text-[10.5px] font-bold text-[#0F2A4A]">= {line.quantity} pcs</span>
+                  )}
+                </div>
+
+                {line.entryMode === 'box' ? (
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="text-[10px] font-semibold text-slate-500">Boxes</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={line.boxes ?? 1}
+                        onChange={(e) => {
+                          const bx = Math.max(1, Number(e.target.value) || 1);
+                          updateLine(idx, { boxes: bx, quantity: bx * (line.pcsPerBox || 12) });
+                        }}
+                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-semibold text-slate-500">Pcs / Box</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={line.pcsPerBox ?? 12}
+                        onChange={(e) => {
+                          const ppb = Math.max(1, Number(e.target.value) || 1);
+                          updateLine(idx, { pcsPerBox: ppb, quantity: (line.boxes || 1) * ppb });
+                        }}
+                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-semibold text-slate-500">Price / Pc (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={line.unitPrice}
+                        onChange={(e) => updateLine(idx, { unitPrice: Number(e.target.value) })}
+                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold"
+                      />
                     </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="text-[10px] font-semibold text-slate-500">Qty</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={line.quantity}
+                        onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) })}
+                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-semibold text-slate-500">Price / Pc (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={line.unitPrice}
+                        onChange={(e) => updateLine(idx, { unitPrice: Number(e.target.value) })}
+                        className="w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-semibold text-slate-500">Total</label>
+                      <div className="h-9 rounded-lg bg-white border border-slate-200 px-2 flex items-center text-xs font-extrabold text-[#0F2A4A] tabular-nums">
+                        {formatINR(line.quantity * line.unitPrice)}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
