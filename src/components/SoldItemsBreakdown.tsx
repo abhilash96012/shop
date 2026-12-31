@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, ChevronDown, ChevronUp, Package, Users } from 'lucide-react';
+import { Calendar, ChevronDown, ChevronUp, FileSpreadsheet, Package, Users } from 'lucide-react';
 import type { DateRange, Product, Sale } from '../types/models';
 import { getActiveSales } from '../utils/calculations';
+import { exportMultiSheetExcel } from '../utils/export';
 import { formatDateDDMMYYYY, formatIndianNumber, formatINR, isDateInRange, roundCurrency } from '../utils/format';
-import { Badge, EmptyState } from './ui/Primitives';
+import { Badge, Button, EmptyState } from './ui/Primitives';
 
 export interface ItemBuyerRow {
   customerId: string;
@@ -302,6 +303,53 @@ export function buildSoldItemsReport(
   };
 }
 
+/** Export Items Sold breakdown (By Item, By Day, By Shop) as a 3-sheet Excel workbook */
+export function exportSoldItemsExcel(
+  sales: Sale[],
+  products: Product[],
+  dateRange: DateRange,
+  searchQuery = ''
+) {
+  const report = buildSoldItemsReport(sales, products, dateRange, searchQuery);
+  const byItemRows = report.byItem.map((it) => ({
+    Item: it.productName,
+    Unit: it.unit,
+    'Total Qty': it.totalQty,
+    Bills: it.billCount,
+    'Amount (₹)': it.totalAmount,
+    'Sold To (Qty)': it.buyers
+      .map((b) => `${b.customerName} (${formatIndianNumber(b.qty)})`)
+      .join(', '),
+  }));
+  const byDayRows = report.byDay.flatMap((d) =>
+    d.items.map((it) => ({
+      Date: formatDateDDMMYYYY(d.date),
+      Item: it.productName,
+      Qty: it.qty,
+      Unit: it.unit,
+      'Amount (₹)': it.amount,
+      'Sold To (Qty)': it.buyers
+        .map((b) => `${b.customerName} (${formatIndianNumber(b.qty)})`)
+        .join(', '),
+    }))
+  );
+  const byShopRows = report.byShop.flatMap((sh) =>
+    sh.items.map((it) => ({
+      'Shop / Customer': sh.customerName,
+      Area: sh.areaName,
+      Item: it.productName,
+      Qty: it.qty,
+      Unit: it.unit,
+      'Amount (₹)': it.amount,
+    }))
+  );
+  exportMultiSheetExcel('items_sold_report', [
+    { name: 'By Item', rows: byItemRows },
+    { name: 'By Day', rows: byDayRows },
+    { name: 'By Shop', rows: byShopRows },
+  ]);
+}
+
 type BreakdownMode = 'item' | 'day' | 'shop';
 
 export const SoldItemsBreakdown: React.FC<{
@@ -310,7 +358,8 @@ export const SoldItemsBreakdown: React.FC<{
   dateRange: DateRange;
   search?: string;
   hideSummary?: boolean;
-}> = ({ sales, products, dateRange, search = '', hideSummary = false }) => {
+  showExcelExport?: boolean;
+}> = ({ sales, products, dateRange, search = '', hideSummary = false, showExcelExport = true }) => {
   const [mode, setMode] = useState<BreakdownMode>('item');
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
@@ -369,32 +418,44 @@ export const SoldItemsBreakdown: React.FC<{
         </div>
       )}
 
-      {/* Grouping toggle */}
-      <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl">
-        {[
-          { id: 'item' as const, label: 'By Item', icon: Package },
-          { id: 'day' as const, label: 'By Day', icon: Calendar },
-          { id: 'shop' as const, label: 'By Shop', icon: Users },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const active = mode === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setMode(tab.id);
-                setExpandedKey(null);
-              }}
-              className={`flex-1 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                active ? 'bg-white text-[#0F2A4A] shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* Grouping toggle + optional Excel download */}
+      <div className="flex items-center gap-2">
+        <div className="flex flex-1 gap-1.5 bg-slate-100 p-1 rounded-xl">
+          {[
+            { id: 'item' as const, label: 'By Item', icon: Package },
+            { id: 'day' as const, label: 'By Day', icon: Calendar },
+            { id: 'shop' as const, label: 'By Shop', icon: Users },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setMode(tab.id);
+                  setExpandedKey(null);
+                }}
+                className={`flex-1 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+                  active ? 'bg-white text-[#0F2A4A] shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        {showExcelExport && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => exportSoldItemsExcel(sales, products, dateRange, search)}
+            className="shrink-0"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-700" /> Excel
+          </Button>
+        )}
       </div>
 
       {/* BY ITEM: Item qty + to whom how many */}

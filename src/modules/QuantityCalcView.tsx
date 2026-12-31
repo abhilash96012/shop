@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Calculator, IndianRupee, Package, RotateCcw } from 'lucide-react';
+import { Calculator, FileSpreadsheet, IndianRupee, ListOrdered, Package, RotateCcw } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { formatINR, roundCurrency } from '../utils/format';
-import { Button, InputField } from '../components/ui/Primitives';
+import type { DateRange } from '../types/models';
+import { exportSoldItemsExcel, SoldItemsBreakdown } from '../components/SoldItemsBreakdown';
+import { exportToExcel } from '../utils/export';
+import { formatINR, getDateRangeFromPreset, roundCurrency } from '../utils/format';
+import { Button, DateFilterBar, InputField, SearchBar } from '../components/ui/Primitives';
 
-type CalcMode = 'box' | 'price' | 'budget';
+type CalcMode = 'box' | 'price' | 'budget' | 'sold';
 
 const num = (v: string) => {
   const n = parseFloat(v);
@@ -12,9 +15,11 @@ const num = (v: string) => {
 };
 
 export const QuantityCalcView: React.FC = () => {
-  const { state } = useApp();
+  const { state, showToast } = useApp();
   const [mode, setMode] = useState<CalcMode>('box');
   const [selectedProdId, setSelectedProdId] = useState('');
+  const [soldDateRange, setSoldDateRange] = useState<DateRange>(() => getDateRangeFromPreset('today'));
+  const [soldSearch, setSoldSearch] = useState('');
 
   // Mode 1: Box / Carton -> Pieces & Profit (start completely blank)
   const [boxes, setBoxes] = useState('');
@@ -89,6 +94,57 @@ export const QuantityCalcView: React.FC = () => {
     setCashGiven('');
     setBudgetAmt('');
     setItemPrice('');
+    setSoldSearch('');
+  };
+
+  const handleExportExcel = () => {
+    if (mode === 'sold') {
+      exportSoldItemsExcel(state.sales, state.products, soldDateRange, soldSearch);
+      showToast('Excel downloaded!', 'success');
+      return;
+    }
+    if (mode === 'box') {
+      exportToExcel('Box to Pieces', 'qty_calc_box', [
+        {
+          Product: selectedProduct?.name || 'Manual Entry',
+          Boxes: num(boxes),
+          'Pcs per Box': num(pcsPerBox),
+          'Loose Pcs': num(loosePcs),
+          'Total Pieces': totalPieces,
+          'Total Paid (₹)': boxCostVal,
+          'Cost / Pc (₹)': costPerPiece,
+          'Sell Price / Pc (₹)': sellVal,
+          'Total Sale Value (₹)': totalSellValue,
+          'Profit / Pc (₹)': profitPerPiece,
+          'Total Profit (₹)': totalProfit,
+        },
+      ]);
+    } else if (mode === 'price') {
+      exportToExcel('Qty x Rate', 'qty_calc_bill', [
+        {
+          Product: selectedProduct?.name || 'Manual Entry',
+          Quantity: qtyVal,
+          'Price / Item (₹)': rateVal,
+          'Subtotal (₹)': billSubtotal,
+          'Discount (₹)': discVal,
+          'Final Bill (₹)': billFinal,
+          'Cash Given (₹)': cashVal,
+          [changeToReturn >= 0 ? 'Return Change (₹)' : 'Short By (₹)']: Math.abs(changeToReturn),
+        },
+      ]);
+    } else {
+      exportToExcel('Budget to Qty', 'qty_calc_budget', [
+        {
+          Product: selectedProduct?.name || 'Manual Entry',
+          'Customer Money (₹)': budgetVal,
+          'Price / Item (₹)': itemPriceVal,
+          'Give Pieces': budgetQty,
+          'Total Cost (₹)': budgetUsed,
+          'Leftover Change (₹)': budgetLeftover,
+        },
+      ]);
+    }
+    showToast('Excel downloaded!', 'success');
   };
 
   return (
@@ -96,26 +152,32 @@ export const QuantityCalcView: React.FC = () => {
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-extrabold text-slate-900">Quantity Calculator</h2>
-          <p className="text-xs text-slate-500">Box to pieces, quick bill total & change</p>
+          <p className="text-xs text-slate-500">Box to pieces, quick total & sold qty list</p>
         </div>
-        <Button variant="outline" size="sm" onClick={resetAll}>
-          <RotateCcw className="w-3.5 h-3.5" /> Clear
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button variant="outline" size="sm" onClick={handleExportExcel}>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" /> Excel
+          </Button>
+          <Button variant="outline" size="sm" onClick={resetAll}>
+            <RotateCcw className="w-3.5 h-3.5" /> Clear
+          </Button>
+        </div>
       </div>
 
       {/* Mode Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 bg-slate-200/70 p-1 rounded-2xl">
+      <div className="grid grid-cols-4 gap-1 bg-slate-200/70 p-1 rounded-2xl">
         {[
-          { id: 'box', label: 'Box → Pcs', icon: Package },
-          { id: 'price', label: 'Qty × Rate', icon: Calculator },
-          { id: 'budget', label: '₹ → Qty', icon: IndianRupee },
+          { id: 'box', label: 'Box→Pcs', icon: Package },
+          { id: 'price', label: 'Qty×Rate', icon: Calculator },
+          { id: 'budget', label: '₹→Qty', icon: IndianRupee },
+          { id: 'sold', label: 'Sold Qty', icon: ListOrdered },
         ].map((t) => {
           const Icon = t.icon;
           return (
             <button
               key={t.id}
               onClick={() => setMode(t.id as CalcMode)}
-              className={`py-2.5 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 cursor-pointer transition-all ${
+              className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 cursor-pointer transition-all whitespace-nowrap ${
                 mode === t.id ? 'bg-white text-[#0F2A4A] shadow-sm' : 'text-slate-600'
               }`}
             >
@@ -125,8 +187,8 @@ export const QuantityCalcView: React.FC = () => {
         })}
       </div>
 
-      {/* Optional Product Picker */}
-      {state.products.length > 0 && (
+      {/* Optional Product Picker (hidden on Sold Qty tab) */}
+      {mode !== 'sold' && state.products.length > 0 && (
         <div className="card-surface p-3">
           <label className="block text-[11px] font-bold text-slate-500 mb-1">
             Pick a product (optional)
@@ -404,6 +466,24 @@ export const QuantityCalcView: React.FC = () => {
               </div>
             </div>
           </div>
+        </div>
+      )}
+      {/* MODE 4: SOLD QTY (today / week / month / year + to whom how many) */}
+      {mode === 'sold' && (
+        <div className="space-y-3">
+          <DateFilterBar range={soldDateRange} onChange={setSoldDateRange} />
+          <SearchBar
+            value={soldSearch}
+            onChange={setSoldSearch}
+            placeholder="Search item, shop or area..."
+          />
+          <SoldItemsBreakdown
+            sales={state.sales}
+            products={state.products}
+            dateRange={soldDateRange}
+            search={soldSearch}
+            showExcelExport={false}
+          />
         </div>
       )}
     </div>

@@ -8,7 +8,7 @@ import {
   getActiveSales,
 } from '../utils/calculations';
 import { exportToExcel, exportToPDF } from '../utils/export';
-import { buildSoldItemsReport, SoldItemsBreakdown } from '../components/SoldItemsBreakdown';
+import { buildSoldItemsReport, exportSoldItemsExcel, SoldItemsBreakdown } from '../components/SoldItemsBreakdown';
 import { formatDateDDMMYYYY, formatIndianNumber, formatINR, getDateRangeFromPreset, isDateInRange } from '../utils/format';
 import {
   AccessDeniedView,
@@ -167,6 +167,11 @@ export const ReportsView: React.FC = () => {
   };
 
   const handleExportExcel = () => {
+    if (reportType === 'items_sold') {
+      exportSoldItemsExcel(state.sales, state.products, dateRange, search);
+      showToast('Excel downloaded!', 'success');
+      return;
+    }
     const objects = reportData.rows.map((row) => {
       const obj: Record<string, string | number> = {};
       reportData.headers.forEach((h, i) => {
@@ -227,6 +232,7 @@ export const ReportsView: React.FC = () => {
           dateRange={dateRange}
           search={search}
           hideSummary
+          showExcelExport={false}
         />
       ) : (
         <div className="card-surface overflow-hidden">
