@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, Lock, Phone, Store, User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Button, ErrorBanner } from '../ui/Primitives';
+
+const SAVED_USERNAME_KEY = 'smart_shop_saved_username';
 
 export const LoginScreen: React.FC = () => {
   const { state, login, setupOwnerAccount } = useApp();
@@ -10,6 +12,7 @@ export const LoginScreen: React.FC = () => {
   // Sign-in state
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
   // First-time setup state
@@ -21,11 +24,32 @@ export const LoginScreen: React.FC = () => {
 
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(SAVED_USERNAME_KEY);
+      if (saved) setIdentifier(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const res = login(identifier, password);
-    if (!res.ok) setError(res.error || 'Login failed');
+    if (!res.ok) {
+      setError(res.error || 'Login failed');
+      return;
+    }
+    try {
+      if (rememberMe && identifier.trim()) {
+        localStorage.setItem(SAVED_USERNAME_KEY, identifier.trim());
+      } else {
+        localStorage.removeItem(SAVED_USERNAME_KEY);
+      }
+    } catch {
+      // ignore
+    }
   };
 
   const handleSetup = (e: React.FormEvent) => {
@@ -42,7 +66,15 @@ export const LoginScreen: React.FC = () => {
       username,
       password,
     });
-    if (!res.ok) setError(res.error || 'Could not create account.');
+    if (!res.ok) {
+      setError(res.error || 'Could not create account.');
+      return;
+    }
+    try {
+      localStorage.setItem(SAVED_USERNAME_KEY, (username.trim() || mobile.replace(/\D/g, '')).toLowerCase());
+    } catch {
+      // ignore
+    }
   };
 
   return (
@@ -72,10 +104,12 @@ export const LoginScreen: React.FC = () => {
                 </div>
               )}
 
-              <form onSubmit={handleSetup} className="space-y-3">
+              <form onSubmit={handleSetup} method="post" autoComplete="on" className="space-y-3">
                 <div className="relative">
                   <Store className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="setup-shop"
+                    name="organization"
                     type="text"
                     value={shopName}
                     onChange={(e) => setShopName(e.target.value)}
@@ -87,10 +121,13 @@ export const LoginScreen: React.FC = () => {
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="setup-name"
+                    name="name"
                     type="text"
                     value={ownerName}
                     onChange={(e) => setOwnerName(e.target.value)}
                     placeholder="Your Name *"
+                    autoComplete="name"
                     className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2A4A]/20 focus:border-[#0F2A4A]"
                   />
                 </div>
@@ -98,25 +135,33 @@ export const LoginScreen: React.FC = () => {
                 <div className="relative">
                   <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="setup-mobile"
+                    name="tel"
                     type="tel"
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value)}
                     placeholder="10-digit Mobile Number *"
+                    autoComplete="tel"
                     className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2A4A]/20 focus:border-[#0F2A4A]"
                   />
                 </div>
 
                 <input
+                  id="setup-username"
+                  name="username"
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Username (optional — defaults to mobile)"
+                  autoComplete="username"
                   className="w-full h-11 px-4 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F2A4A]/20 focus:border-[#0F2A4A]"
                 />
 
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="setup-password"
+                    name="new-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -137,6 +182,8 @@ export const LoginScreen: React.FC = () => {
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="setup-confirm-password"
+                    name="confirm-password"
                     type={showPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
@@ -151,7 +198,7 @@ export const LoginScreen: React.FC = () => {
                 </Button>
               </form>
               <p className="text-[10.5px] text-slate-400 text-center mt-3 leading-relaxed">
-                Stored on this device only (offline-first). No cloud server is connected yet.
+                Stored safely on this device only (offline-first).
               </p>
             </>
           ) : (
@@ -165,10 +212,12 @@ export const LoginScreen: React.FC = () => {
                 </div>
               )}
 
-              <form onSubmit={handleLogin} className="space-y-4">
+              <form onSubmit={handleLogin} method="post" autoComplete="on" className="space-y-4">
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="login-username"
+                    name="username"
                     type="text"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
@@ -181,6 +230,8 @@ export const LoginScreen: React.FC = () => {
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
+                    id="login-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -198,12 +249,22 @@ export const LoginScreen: React.FC = () => {
                   </button>
                 </div>
 
+                <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  <span>Remember username on this device</span>
+                </label>
+
                 <Button type="submit" fullWidth size="lg">
                   Sign In
                 </Button>
               </form>
               <p className="text-[10.5px] text-slate-400 text-center mt-4 leading-relaxed">
-                Staff password resets are managed by the owner in Settings → Staff & Rules.
+                Your phone/browser can also save your password securely via autofill.
               </p>
             </>
           )}
