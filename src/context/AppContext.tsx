@@ -174,6 +174,9 @@ interface AppContextValue {
   updateSaleNotes: (id: string, notes: string, dueDate?: string) => ActionResult;
   cancelOrReturnSale: (id: string, newStatus: 'Cancelled' | 'Returned', reason: string) => ActionResult;
   deleteSale: (id: string) => ActionResult;
+  restoreDeletedBill: (saleId: string) => ActionResult;
+  permanentlyDeleteBill: (saleId: string) => ActionResult;
+  emptyTrashBin: () => void;
 
   // Customers & Areas & Suppliers
   saveCustomer: (input: Omit<Customer, 'id' | 'syncStatus' | 'updatedAt'> & { id?: string }) => ActionResult;
@@ -1477,20 +1480,98 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             );
           }
         }
+        const linkedPayments = prev.payments.filter(
+          (pay) => pay.direction === 'customer' && pay.referenceId === id
+        );
+        const linkedMovements = prev.stockMovements.filter((m) => m.referenceId === id);
+        const binRecord = {
+          id: sale.id,
+          deletedAt: now,
+          sale,
+          linkedPayments,
+          linkedMovements,
+        };
         return {
           ...prev,
           sales: prev.sales.filter((s) => s.id !== id),
+          deletedBills: [binRecord, ...(prev.deletedBills || [])],
           products: updatedProducts,
           payments: prev.payments.filter((pay) => !(pay.direction === 'customer' && pay.referenceId === id)),
           stockMovements: prev.stockMovements.filter((m) => m.referenceId !== id),
-          syncQueue: [makeQueueItem('sale', id, 'DELETE', `Deleted bill ${id}`), ...prev.syncQueue],
+          syncQueue: [makeQueueItem('sale', id, 'DELETE', `Moved bill ${id} to bin`), ...prev.syncQueue],
         };
       });
-      showToast(`Bill ${id} deleted${wasCompleted ? ' & stock restored' : ''}.`, 'info');
+      showToast(`Bill ${id} moved to Bin${wasCompleted ? ' & stock restored' : ''}.`, 'info');
       return { ok: true };
     },
     [state.sales, showToast]
   );
+
+  const restoreDeletedBill = useCallback(
+    (saleId: string): ActionResult => {
+      const rec = (state.deletedBills || []).find((b) => b.id === saleId);
+      if (!rec) return { ok: false, error: 'Deleted bill not found.' };
+      const wasCompleted = rec.sale.status === 'Completed';
+
+      if (wasCompleted && !state.settings.allowNegativeStock) {
+        for (const item of rec.sale.items) {
+          const prod = state.products.find((p) => p.id === item.productId);
+          if (prod && prod.stockQty < item.quantity) {
+            return {
+              ok: false,
+              error: `Not enough stock to restore "${prod.name}" (available: ${prod.stockQty}, need: ${item.quantity}).`,
+            };
+          }
+        }
+      }
+
+      const now = new Date().toISOString();
+      setState((prev) => {
+        let updatedProducts = [...prev.products];
+        if (wasCompleted) {
+          for (const item of rec.sale.items) {
+            updatedProducts = updatedProducts.map((p) =>
+              p.id === item.productId
+                ? { ...p, stockQty: roundCurrency(p.stockQty - item.quantity), updatedAt: now }
+                : p
+            );
+          }
+        }
+        return {
+          ...prev,
+          sales: [rec.sale, ...prev.sales.filter((s) => s.id !== saleId)],
+          deletedBills: (prev.deletedBills || []).filter((b) => b.id !== saleId),
+          products: updatedProducts,
+          payments: [...rec.linkedPayments, ...prev.payments],
+          stockMovements: [...rec.linkedMovements, ...prev.stockMovements],
+          syncQueue: [makeQueueItem('sale', saleId, 'CREATE', `Restored bill ${saleId}`), ...prev.syncQueue],
+        };
+      });
+      showToast(`Bill ${saleId} restored!`, 'success');
+      return { ok: true };
+    },
+    [state.deletedBills, state.products, state.settings.allowNegativeStock, showToast]
+  );
+
+  const permanentlyDeleteBill = useCallback(
+    (saleId: string): ActionResult => {
+      setState((prev) => ({
+        ...prev,
+        deletedBills: (prev.deletedBills || []).filter((b) => b.id !== saleId),
+      }));
+      showToast(`Bill ${saleId} deleted forever.`, 'info');
+      return { ok: true };
+    },
+    [showToast]
+  );
+
+  const emptyTrashBin = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      deletedBills: [],
+    }));
+    showToast('Deleted bills bin emptied.', 'info');
+  }, [showToast]);
 
   // --- CUSTOMERS ---
   const saveCustomer = useCallback(
@@ -2055,6 +2136,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updateSaleNotes,
     cancelOrReturnSale,
     deleteSale,
+    restoreDeletedBill,
+    permanentlyDeleteBill,
+    emptyTrashBin,
     saveCustomer,
     deleteCustomer,
     saveArea,

@@ -696,13 +696,13 @@ export const CustomersView: React.FC = () => {
       <ConfirmDialog
         open={Boolean(deleteBillTarget)}
         danger
-        title={`Delete ${deleteBillTarget?.id}?`}
+        title={`Move ${deleteBillTarget?.id} to Bin?`}
         message={
           deleteBillTarget?.status === 'Completed'
-            ? 'This permanently removes this bill and its payments, and restores the sold items back to stock.'
-            : 'This permanently removes this cancelled/returned bill.'
+            ? 'Moves this bill to the Deleted Bills Bin (under Sell → Bin) and restores sold items to stock.'
+            : 'Moves this cancelled/returned bill to the Deleted Bills Bin (under Sell → Bin).'
         }
-        confirmLabel="Delete Bill"
+        confirmLabel="Move to Bin"
         onCancel={() => setDeleteBillTarget(null)}
         onConfirm={() => {
           if (deleteBillTarget) {

@@ -20,6 +20,7 @@ import { openWhatsAppMessage } from '../utils/whatsapp';
 import {
   daysAgoISO,
   formatDateDDMMYYYY,
+  formatDateTime,
   formatINR,
   getDateRangeFromPreset,
   isDateInRange,
@@ -54,7 +55,24 @@ interface SaleDraftItem {
 }
 
 export const SalesView: React.FC = () => {
-  const { state, hasPermission, createSale, cancelOrReturnSale, deleteSale, recordPayment, repeatOrderDraft, clearRepeatOrderDraft, showToast } = useApp();
+  const {
+    state,
+    hasPermission,
+    createSale,
+    cancelOrReturnSale,
+    deleteSale,
+    restoreDeletedBill,
+    permanentlyDeleteBill,
+    emptyTrashBin,
+    recordPayment,
+    repeatOrderDraft,
+    clearRepeatOrderDraft,
+    showToast,
+  } = useApp();
+  const [showBin, setShowBin] = useState(false);
+  const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
+  const [binError, setBinError] = useState<string | null>(null);
+  const deletedBills = state.deletedBills || [];
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [dateRange, setDateRange] = useState<DateRange>(() => getDateRangeFromPreset('all'));
@@ -241,14 +259,20 @@ export const SalesView: React.FC = () => {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-extrabold text-slate-900">Sales</h2>
           <p className="text-xs text-slate-500">Quick billing & PDF receipts</p>
         </div>
-        <Button variant="success" onClick={openNewSale}>
-          <Plus className="w-4 h-4" /> New Bill
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => { setBinError(null); setShowBin(true); }}>
+            <Trash2 className="w-3.5 h-3.5 text-slate-600" />
+            Bin{deletedBills.length > 0 ? ` (${deletedBills.length})` : ''}
+          </Button>
+          <Button variant="success" size="sm" onClick={openNewSale}>
+            <Plus className="w-4 h-4" /> New Bill
+          </Button>
+        </div>
       </div>
 
       {/* Simple 3-Number Summary */}
@@ -801,7 +825,7 @@ export const SalesView: React.FC = () => {
 
             <div className="pt-2 border-t border-slate-100 no-print">
               <Button variant="danger" size="sm" fullWidth onClick={() => setDeleteTarget(viewingInvoice)}>
-                <Trash2 className="w-3.5 h-3.5" /> Delete Bill Permanently
+                <Trash2 className="w-3.5 h-3.5" /> Move Bill to Bin
               </Button>
             </div>
           </div>
@@ -811,13 +835,13 @@ export const SalesView: React.FC = () => {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         danger
-        title={`Delete ${deleteTarget?.id}?`}
+        title={`Move ${deleteTarget?.id} to Bin?`}
         message={
           deleteTarget?.status === 'Completed'
-            ? 'This permanently removes the bill and its payments, and restores the sold items back into stock.'
-            : 'This permanently removes this cancelled/returned bill from your records.'
+            ? 'The bill moves to the Deleted Bills Bin and its sold items are restored to stock. You can restore it anytime from Bin.'
+            : 'This cancelled/returned bill will move to the Deleted Bills Bin. You can restore it anytime.'
         }
-        confirmLabel="Delete Bill"
+        confirmLabel="Move to Bin"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) {
@@ -827,6 +851,91 @@ export const SalesView: React.FC = () => {
               setViewingInvoice(null);
             }
           }
+        }}
+      />
+
+      {/* Deleted Bills Bin Modal */}
+      <ModalSheet
+        open={showBin}
+        onClose={() => setShowBin(false)}
+        title={`Deleted Bills Bin (${deletedBills.length})`}
+        subtitle="Restore bills anytime or delete forever"
+        maxWidthClass="sm:max-w-lg"
+      >
+        <div className="space-y-3">
+          {binError && <ErrorBanner message={binError} onDismiss={() => setBinError(null)} />}
+
+          {deletedBills.length === 0 ? (
+            <EmptyState
+              icon={<Trash2 className="w-6 h-6" />}
+              title="Bin is empty"
+              description="Deleted bills are saved here safely so you can restore them anytime."
+            />
+          ) : (
+            <>
+              <div className="space-y-2">
+                {deletedBills.map((rec) => (
+                  <div key={rec.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-extrabold text-slate-900">{rec.sale.customerName}</span>
+                          <Badge tone="slate">{rec.sale.id}</Badge>
+                          {rec.sale.status !== 'Completed' && <Badge tone="red">{rec.sale.status}</Badge>}
+                        </div>
+                        <div className="text-[10.5px] text-slate-500 mt-0.5">
+                          Bill date: {formatDateDDMMYYYY(rec.sale.saleDate)} • Deleted: {formatDateTime(rec.deletedAt)}
+                        </div>
+                        <div className="text-[10.5px] text-slate-600 truncate mt-0.5">
+                          {rec.sale.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
+                        </div>
+                      </div>
+                      <div className="font-extrabold text-[#0F2A4A] tabular-nums shrink-0">
+                        {formatINR(rec.sale.finalTotal)}
+                      </div>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        variant="success"
+                        size="sm"
+                        fullWidth
+                        onClick={() => {
+                          setBinError(null);
+                          const res = restoreDeletedBill(rec.id);
+                          if (!res.ok) setBinError(res.error || 'Could not restore bill.');
+                        }}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" /> Restore
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => permanentlyDeleteBill(rec.id)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Delete Forever
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <Button variant="outline" size="sm" fullWidth onClick={() => setConfirmEmptyBin(true)}>
+                <Trash2 className="w-3.5 h-3.5 text-red-600" /> Empty Bin ({deletedBills.length})
+              </Button>
+            </>
+          )}
+        </div>
+      </ModalSheet>
+
+      <ConfirmDialog
+        open={confirmEmptyBin}
+        danger
+        title="Empty Deleted Bills Bin?"
+        message="This permanently removes all bills inside the bin. They cannot be restored after this."
+        confirmLabel="Empty Bin"
+        onCancel={() => setConfirmEmptyBin(false)}
+        onConfirm={() => {
+          emptyTrashBin();
+          setConfirmEmptyBin(false);
         }}
       />
 

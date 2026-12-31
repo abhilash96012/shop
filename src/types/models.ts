@@ -334,6 +334,14 @@ export interface DateRange {
   endDate: string; // YYYY-MM-DD
 }
 
+export interface DeletedBillRecord {
+  id: string;
+  deletedAt: string;
+  sale: Sale;
+  linkedPayments: PaymentRecord[];
+  linkedMovements: StockMovement[];
+}
+
 export interface AppDataState {
   version: number;
   isDemoSeeded: boolean;
@@ -346,6 +354,7 @@ export interface AppDataState {
   products: Product[];
   purchases: Purchase[];
   sales: Sale[];
+  deletedBills?: DeletedBillRecord[];
   stockMovements: StockMovement[];
   payments: PaymentRecord[];
   expenses: Expense[];
