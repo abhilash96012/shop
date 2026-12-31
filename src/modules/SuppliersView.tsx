@@ -105,8 +105,8 @@ export const SuppliersView: React.FC = () => {
     <div className="space-y-4 animate-fade-in-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Suppliers & Ledgers</h2>
-          <p className="text-xs text-slate-500">Online platforms, wholesale markets & local distributors</p>
+          <h2 className="text-lg font-extrabold text-slate-900">Suppliers</h2>
+          <p className="text-xs text-slate-500">Where you buy your stock</p>
         </div>
         <Button onClick={openAdd}><Plus className="w-4 h-4" /> Add Supplier</Button>
       </div>
@@ -177,12 +177,8 @@ export const SuppliersView: React.FC = () => {
               {PURCHASE_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
             </SelectField>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <InputField label="City" value={city} onChange={(e) => setCity(e.target.value)} />
-            <InputField label="GST Number (Optional)" value={gstNumber} onChange={(e) => setGstNumber(e.target.value)} />
-          </div>
-          <InputField label="Address" value={address} onChange={(e) => setAddress(e.target.value)} />
-          <TextAreaField label="Notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <InputField label="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <TextAreaField label="Notes (optional)" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           <div className="flex gap-2.5 pt-2">
             <Button type="button" variant="secondary" fullWidth onClick={() => setShowForm(false)}>Cancel</Button>
             <Button type="submit" fullWidth>{editing ? 'Update' : 'Add Supplier'}</Button>

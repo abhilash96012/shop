@@ -146,8 +146,8 @@ export const ExpensesView: React.FC = () => {
     <div className="space-y-4 animate-fade-in-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Business Expenses</h2>
-          <p className="text-xs text-slate-500">Track fuel, rent, packaging, delivery & daily operating costs</p>
+          <h2 className="text-lg font-extrabold text-slate-900">Expenses</h2>
+          <p className="text-xs text-slate-500">Petrol, bags, rent & daily costs</p>
         </div>
         <Button onClick={openAdd}><Plus className="w-4 h-4" /> Add Expense</Button>
       </div>
@@ -166,10 +166,10 @@ export const ExpensesView: React.FC = () => {
 
       <DateFilterBar range={dateRange} onChange={setDateRange} />
 
-      {categoryBreakdown.length > 0 && (
+      {categoryBreakdown.length >= 4 && (
         <div className="card-surface p-4">
-          <SectionHeader title="Category Breakdown" />
-          <div className="h-48 w-full">
+          <SectionHeader title="By Category" />
+          <div className="h-44 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={categoryBreakdown} margin={{ top: 5, right: 8, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />

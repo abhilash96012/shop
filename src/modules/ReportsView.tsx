@@ -1,16 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import {
-  FileSpreadsheet,
-  FileText,
-} from 'lucide-react';
+import { FileSpreadsheet, FileText } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { DateRange } from '../types/models';
 import {
-  computeAreaPerformance,
-  computeCustomerStats,
   computeFinancialSummary,
-  computeProductPerformance,
-  computeSupplierStats,
   getActivePurchases,
   getActiveSales,
 } from '../utils/calculations';
@@ -23,29 +16,14 @@ import {
   SearchBar,
 } from '../components/ui/Primitives';
 
-type ReportType =
-  | 'sales'
-  | 'purchases'
-  | 'inventory'
-  | 'products'
-  | 'customers'
-  | 'suppliers'
-  | 'areas'
-  | 'expenses'
-  | 'pnl'
-  | 'payments';
+type ReportType = 'sales' | 'purchases' | 'stock' | 'expenses' | 'profit';
 
 const REPORT_TABS: { id: ReportType; label: string }[] = [
   { id: 'sales', label: 'Sales' },
   { id: 'purchases', label: 'Purchases' },
-  { id: 'inventory', label: 'Inventory' },
-  { id: 'products', label: 'Product Perf.' },
-  { id: 'customers', label: 'Customers' },
-  { id: 'suppliers', label: 'Suppliers' },
-  { id: 'areas', label: 'Area Sales' },
+  { id: 'stock', label: 'Stock' },
   { id: 'expenses', label: 'Expenses' },
-  { id: 'pnl', label: 'Profit & Loss' },
-  { id: 'payments', label: 'Payments' },
+  { id: 'profit', label: 'Profit' },
 ];
 
 export const ReportsView: React.FC = () => {
@@ -55,7 +33,7 @@ export const ReportsView: React.FC = () => {
   const [search, setSearch] = useState('');
 
   if (!hasPermission('canViewReports')) {
-    return <AccessDeniedView moduleName="Business Reports" />;
+    return <AccessDeniedView moduleName="Reports" />;
   }
 
   const reportData = useMemo((): {
@@ -73,13 +51,13 @@ export const ReportsView: React.FC = () => {
           .filter((s) => (!q ? true : s.customerName.toLowerCase().includes(q) || s.id.toLowerCase().includes(q) || s.areaName.toLowerCase().includes(q)));
         return {
           title: 'Sales Report',
-          headers: ['Invoice', 'Date', 'Customer', 'Area', 'Total', 'Received', 'Pending', 'Status'],
-          rows: list.map((s) => [s.id, formatDateDDMMYYYY(s.saleDate), s.customerName, s.areaName, formatINR(s.finalTotal), formatINR(s.amountReceived), formatINR(s.pendingAmount), s.paymentStatus]),
+          headers: ['Bill', 'Date', 'Shop / Customer', 'Total', 'Paid', 'Due'],
+          rows: list.map((s) => [s.id, formatDateDDMMYYYY(s.saleDate), s.customerName, formatINR(s.finalTotal), formatINR(s.amountReceived), formatINR(s.pendingAmount)]),
           summary: [
             { label: 'Bills', value: String(list.length) },
-            { label: 'Total Sales', value: formatINR(list.reduce((a, b) => a + b.finalTotal, 0)) },
-            { label: 'Received', value: formatINR(list.reduce((a, b) => a + b.amountReceived, 0)) },
-            { label: 'Pending', value: formatINR(list.reduce((a, b) => a + b.pendingAmount, 0)) },
+            { label: 'Sold', value: formatINR(list.reduce((a, b) => a + b.finalTotal, 0)) },
+            { label: 'Paid', value: formatINR(list.reduce((a, b) => a + b.amountReceived, 0)) },
+            { label: 'Due', value: formatINR(list.reduce((a, b) => a + b.pendingAmount, 0)) },
           ],
         };
       }
@@ -88,90 +66,29 @@ export const ReportsView: React.FC = () => {
           .filter((p) => isDateInRange(p.purchaseDate, dateRange))
           .filter((p) => (!q ? true : p.supplierName.toLowerCase().includes(q) || p.source.toLowerCase().includes(q) || p.id.toLowerCase().includes(q)));
         return {
-          title: 'Purchase Report',
-          headers: ['Order ID', 'Date', 'Source', 'Supplier', 'Final Cost', 'Paid', 'Pending', 'Status'],
-          rows: list.map((p) => [p.id, formatDateDDMMYYYY(p.purchaseDate), p.source, p.supplierName, formatINR(p.finalCost), formatINR(p.amountPaid), formatINR(p.pendingAmount), p.paymentStatus]),
+          title: 'Purchases Report',
+          headers: ['Order', 'Date', 'Bought From', 'Supplier', 'Total', 'Paid', 'To Pay'],
+          rows: list.map((p) => [p.id, formatDateDDMMYYYY(p.purchaseDate), p.source, p.supplierName, formatINR(p.finalCost), formatINR(p.amountPaid), formatINR(p.pendingAmount)]),
           summary: [
             { label: 'Orders', value: String(list.length) },
-            { label: 'Total Spend', value: formatINR(list.reduce((a, b) => a + b.finalCost, 0)) },
+            { label: 'Bought', value: formatINR(list.reduce((a, b) => a + b.finalCost, 0)) },
             { label: 'Paid', value: formatINR(list.reduce((a, b) => a + b.amountPaid, 0)) },
-            { label: 'Payable', value: formatINR(list.reduce((a, b) => a + b.pendingAmount, 0)) },
+            { label: 'To Pay', value: formatINR(list.reduce((a, b) => a + b.pendingAmount, 0)) },
           ],
         };
       }
-      case 'inventory': {
+      case 'stock': {
         const list = state.products.filter((p) => (!q ? true : p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)));
         const stockVal = list.reduce((a, p) => a + Math.max(0, p.stockQty) * p.weightedAvgCost, 0);
         return {
-          title: 'Inventory Valuation Report',
-          headers: ['Product', 'Category', 'Qty', 'Unit', 'WAC Cost', 'Sell Price', 'Stock Value'],
-          rows: list.map((p) => [p.name, p.category, p.stockQty, p.unit, formatINR(p.weightedAvgCost, true), formatINR(p.sellingPrice), formatINR(Math.max(0, p.stockQty) * p.weightedAvgCost)]),
+          title: 'Stock Report',
+          headers: ['Item', 'Qty Left', 'Buy Price', 'Sell Price', 'Stock Value'],
+          rows: list.map((p) => [p.name, `${p.stockQty} ${p.unit}`, formatINR(p.weightedAvgCost, true), formatINR(p.sellingPrice), formatINR(Math.max(0, p.stockQty) * p.weightedAvgCost)]),
           summary: [
-            { label: 'SKUs', value: String(list.length) },
-            { label: 'Units', value: String(list.reduce((a, p) => a + Math.max(0, p.stockQty), 0)) },
+            { label: 'Items', value: String(list.length) },
+            { label: 'Total Qty', value: String(list.reduce((a, p) => a + Math.max(0, p.stockQty), 0)) },
             { label: 'Stock Value', value: formatINR(stockVal) },
-            { label: 'Low/Out', value: String(list.filter((p) => p.stockQty <= p.minStockLevel).length) },
-          ],
-        };
-      }
-      case 'products': {
-        const perf = computeProductPerformance(state.products, state.sales, dateRange)
-          .filter((p) => (!q ? true : p.product.name.toLowerCase().includes(q)))
-          .sort((a, b) => b.revenue - a.revenue);
-        return {
-          title: 'Product Performance Report',
-          headers: ['Product', 'Units Sold', 'Revenue', 'COGS', 'Gross Profit', 'Margin %'],
-          rows: perf.map((p) => [p.product.name, p.unitsSold, formatINR(p.revenue), formatINR(p.cogs), formatINR(p.profit), `${p.marginPct}%`]),
-          summary: [
-            { label: 'Units Sold', value: String(perf.reduce((a, p) => a + p.unitsSold, 0)) },
-            { label: 'Revenue', value: formatINR(perf.reduce((a, p) => a + p.revenue, 0)) },
-            { label: 'Profit', value: formatINR(perf.reduce((a, p) => a + p.profit, 0)) },
-            { label: 'Top Seller', value: perf[0]?.product.name.split(' ')[0] || '-' },
-          ],
-        };
-      }
-      case 'customers': {
-        const list = state.customers.filter((c) => (!q ? true : c.name.toLowerCase().includes(q) || c.mobile.includes(q)));
-        const rowsData = list.map((c) => ({ c, stats: computeCustomerStats(c.id, state.sales) }));
-        return {
-          title: 'Customer Report',
-          headers: ['Customer', 'Type', 'Mobile', 'Orders', 'Total Billed', 'Paid', 'Outstanding'],
-          rows: rowsData.map(({ c, stats }) => [c.name, c.customerType, c.mobile, stats.orderCount, formatINR(stats.totalPurchases), formatINR(stats.totalPaid), formatINR(stats.outstanding)]),
-          summary: [
-            { label: 'Customers', value: String(list.length) },
-            { label: 'Total Billed', value: formatINR(rowsData.reduce((a, r) => a + r.stats.totalPurchases, 0)) },
-            { label: 'Paid', value: formatINR(rowsData.reduce((a, r) => a + r.stats.totalPaid, 0)) },
-            { label: 'Outstanding', value: formatINR(rowsData.reduce((a, r) => a + r.stats.outstanding, 0)) },
-          ],
-        };
-      }
-      case 'suppliers': {
-        const list = state.suppliers.filter((s) => (!q ? true : s.name.toLowerCase().includes(q) || s.purchaseSource.toLowerCase().includes(q)));
-        const rowsData = list.map((s) => ({ s, stats: computeSupplierStats(s.id, state.purchases) }));
-        return {
-          title: 'Supplier Report',
-          headers: ['Supplier', 'Source', 'Contact', 'Orders', 'Purchased', 'Paid', 'Payable'],
-          rows: rowsData.map(({ s, stats }) => [s.name, s.purchaseSource, s.contactNumber, stats.orderCount, formatINR(stats.totalPurchases), formatINR(stats.totalPaid), formatINR(stats.outstanding)]),
-          summary: [
-            { label: 'Suppliers', value: String(list.length) },
-            { label: 'Purchased', value: formatINR(rowsData.reduce((a, r) => a + r.stats.totalPurchases, 0)) },
-            { label: 'Paid', value: formatINR(rowsData.reduce((a, r) => a + r.stats.totalPaid, 0)) },
-            { label: 'Payable', value: formatINR(rowsData.reduce((a, r) => a + r.stats.outstanding, 0)) },
-          ],
-        };
-      }
-      case 'areas': {
-        const list = computeAreaPerformance(state.areas, state.customers, state.sales, dateRange)
-          .filter((a) => (!q ? true : a.area.name.toLowerCase().includes(q)));
-        return {
-          title: 'Area-Wise Sales Report',
-          headers: ['Area', 'City', 'Customers', 'Bills', 'Revenue', 'Gross Profit', 'Outstanding'],
-          rows: list.map((a) => [a.area.name, a.area.city, a.customerCount, a.saleCount, formatINR(a.revenue), formatINR(a.grossProfit), formatINR(a.outstanding)]),
-          summary: [
-            { label: 'Areas', value: String(list.length) },
-            { label: 'Revenue', value: formatINR(list.reduce((a, r) => a + r.revenue, 0)) },
-            { label: 'Profit', value: formatINR(list.reduce((a, r) => a + r.grossProfit, 0)) },
-            { label: 'Due', value: formatINR(list.reduce((a, r) => a + r.outstanding, 0)) },
+            { label: 'Low / Out', value: String(list.filter((p) => p.stockQty <= p.minStockLevel).length) },
           ],
         };
       }
@@ -180,52 +97,34 @@ export const ReportsView: React.FC = () => {
           .filter((e) => isDateInRange(e.date, dateRange))
           .filter((e) => (!q ? true : e.description.toLowerCase().includes(q) || e.category.toLowerCase().includes(q)));
         return {
-          title: 'Expense Report',
-          headers: ['ID', 'Date', 'Category', 'Description', 'Method', 'Amount'],
-          rows: list.map((e) => [e.id, formatDateDDMMYYYY(e.date), e.category, e.description, e.paymentMethod, formatINR(e.amount)]),
+          title: 'Expenses Report',
+          headers: ['Date', 'Category', 'Details', 'Method', 'Amount'],
+          rows: list.map((e) => [formatDateDDMMYYYY(e.date), e.category, e.description, e.paymentMethod, formatINR(e.amount)]),
           summary: [
             { label: 'Entries', value: String(list.length) },
-            { label: 'Total Expenses', value: formatINR(list.reduce((a, e) => a + e.amount, 0)) },
+            { label: 'Total Spent', value: formatINR(list.reduce((a, e) => a + e.amount, 0)) },
           ],
         };
       }
-      case 'pnl': {
+      case 'profit': {
         const fin = computeFinancialSummary(state.sales, state.purchases, state.expenses, dateRange);
         return {
-          title: 'Profit & Loss Statement',
-          headers: ['Metric', 'Amount / Value'],
+          title: 'Profit Summary',
+          headers: ['Item', 'Amount'],
           rows: [
-            ['Net Sales Revenue', formatINR(fin.salesRevenue, true)],
-            ['Cost of Goods Sold (COGS)', formatINR(fin.costOfGoodsSold, true)],
-            ['Gross Profit', formatINR(fin.grossProfit, true)],
-            ['Gross Margin %', `${fin.grossMarginPct}%`],
-            ['Operating Expenses', formatINR(fin.operatingExpenses, true)],
-            ['Net Profit', formatINR(fin.netProfit, true)],
-            ['Net Margin %', `${fin.netMarginPct}%`],
-            ['Cash Received From Sales', formatINR(fin.cashReceivedFromSales, true)],
-            ['Credit Given (Receivable)', formatINR(fin.creditGivenInSales, true)],
-            ['Net Cash Flow', formatINR(fin.netCashFlow, true)],
+            ['Total Sales', formatINR(fin.salesRevenue)],
+            ['Cost of Sold Items', formatINR(fin.costOfGoodsSold)],
+            ['Gross Profit', formatINR(fin.grossProfit)],
+            ['Shop Expenses', formatINR(fin.operatingExpenses)],
+            ['Final Profit', formatINR(fin.netProfit)],
+            ['Cash / UPI Received', formatINR(fin.cashReceivedFromSales)],
+            ['Still Due From Shops', formatINR(fin.creditGivenInSales)],
           ],
           summary: [
-            { label: 'Revenue', value: formatINR(fin.salesRevenue) },
-            { label: 'Gross Profit', value: formatINR(fin.grossProfit) },
+            { label: 'Sales', value: formatINR(fin.salesRevenue) },
+            { label: 'Item Cost', value: formatINR(fin.costOfGoodsSold) },
             { label: 'Expenses', value: formatINR(fin.operatingExpenses) },
-            { label: 'Net Profit', value: formatINR(fin.netProfit) },
-          ],
-        };
-      }
-      case 'payments': {
-        const list = state.payments
-          .filter((p) => isDateInRange(p.paymentDate, dateRange))
-          .filter((p) => (!q ? true : p.partyName.toLowerCase().includes(q) || p.referenceId.toLowerCase().includes(q)));
-        return {
-          title: 'Payments Report',
-          headers: ['Date', 'Type', 'Party', 'Reference', 'Method', 'Amount'],
-          rows: list.map((p) => [formatDateDDMMYYYY(p.paymentDate), p.direction === 'customer' ? 'Received' : 'Paid', p.partyName, p.referenceId, p.paymentMethod, formatINR(p.amount)]),
-          summary: [
-            { label: 'Records', value: String(list.length) },
-            { label: 'Received', value: formatINR(list.filter((p) => p.direction === 'customer').reduce((a, p) => a + p.amount, 0)) },
-            { label: 'Paid', value: formatINR(list.filter((p) => p.direction === 'supplier').reduce((a, p) => a + p.amount, 0)) },
+            { label: 'Final Profit', value: formatINR(fin.netProfit) },
           ],
         };
       }
@@ -240,9 +139,9 @@ export const ReportsView: React.FC = () => {
       headers: reportData.headers,
       rows: reportData.rows,
       summaryPairs: reportData.summary,
-      fileName: `ssm_${reportType}_report`,
+      fileName: `shop_${reportType}_report`,
     });
-    showToast(`${reportData.title} PDF downloaded!`, 'success');
+    showToast('PDF downloaded!', 'success');
   };
 
   const handleExportExcel = () => {
@@ -253,17 +152,14 @@ export const ReportsView: React.FC = () => {
       });
       return obj;
     });
-    exportToExcel(reportData.title, `ssm_${reportType}_report`, objects);
-    showToast(`${reportData.title} Excel downloaded!`, 'success');
+    exportToExcel(reportData.title, `shop_${reportType}_report`, objects);
+    showToast('Excel downloaded!', 'success');
   };
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Business Reports & Export</h2>
-          <p className="text-xs text-slate-500">Export real PDF & Excel (.xlsx) reports for accounting</p>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-extrabold text-slate-900">Reports</h2>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={handleExportExcel}>
             <FileSpreadsheet className="w-4 h-4 text-emerald-700" /> Excel
@@ -274,14 +170,13 @@ export const ReportsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Report Tabs */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {REPORT_TABS.map((t) => (
           <button
             key={t.id}
             onClick={() => setReportType(t.id)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-all ${
-              reportType === t.id ? 'bg-[#0F2A4A] text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'
+            className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
+              reportType === t.id ? 'bg-[#0F2A4A] text-white' : 'bg-white text-slate-600 border border-slate-200'
             }`}
           >
             {t.label}
@@ -290,19 +185,19 @@ export const ReportsView: React.FC = () => {
       </div>
 
       <DateFilterBar range={dateRange} onChange={setDateRange} />
-      <SearchBar value={search} onChange={setSearch} placeholder="Filter rows in report..." />
+      {reportType !== 'profit' && (
+        <SearchBar value={search} onChange={setSearch} placeholder="Filter rows..." />
+      )}
 
-      {/* Summary Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {reportData.summary.map((s) => (
           <div key={s.label} className="card-surface p-3">
             <div className="text-[11px] font-semibold text-slate-500">{s.label}</div>
-            <div className="text-sm sm:text-base font-extrabold text-[#0F2A4A] tabular-nums mt-0.5 truncate">{s.value}</div>
+            <div className="text-sm sm:text-base font-extrabold text-[#0F2A4A] tabular-nums mt-0.5">{s.value}</div>
           </div>
         ))}
       </div>
 
-      {/* Responsive Table */}
       <div className="card-surface overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
@@ -317,7 +212,7 @@ export const ReportsView: React.FC = () => {
               {reportData.rows.length === 0 ? (
                 <tr>
                   <td colSpan={reportData.headers.length} className="px-4 py-8 text-center text-slate-400">
-                    No records found for selected filters.
+                    No records found.
                   </td>
                 </tr>
               ) : (
