@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Cloud,
   Download,
   FileSpreadsheet,
   KeyRound,
@@ -9,6 +10,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
+import { CloudSyncPanel } from '../components/CloudSyncPanel';
 import { useApp } from '../context/AppContext';
 import { DEFAULT_EMPLOYEE_PERMISSIONS } from '../data/seedData';
 import { downloadJSONBackup, exportMultiSheetExcel } from '../utils/export';
@@ -21,7 +23,7 @@ import {
   ModalSheet,
 } from '../components/ui/Primitives';
 
-type SettingsTab = 'shop' | 'backup' | 'staff';
+type SettingsTab = 'shop' | 'cloud' | 'backup' | 'staff';
 
 export const SettingsView: React.FC = () => {
   const {
@@ -84,11 +86,12 @@ export const SettingsView: React.FC = () => {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex gap-2">
+      <div className="flex gap-1.5">
         {[
           { id: 'shop', label: 'My Shop', icon: Store },
-          { id: 'backup', label: 'Backup & Data', icon: Download },
-          { id: 'staff', label: 'Staff & Rules', icon: Users },
+          { id: 'cloud', label: 'Cloud', icon: Cloud },
+          { id: 'backup', label: 'Backup', icon: Download },
+          { id: 'staff', label: 'Staff', icon: Users },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -144,6 +147,8 @@ export const SettingsView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {tab === 'cloud' && <CloudSyncPanel />}
 
       {tab === 'backup' && (
         <div className="space-y-3">
