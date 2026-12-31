@@ -6,27 +6,32 @@ import { Button, InputField } from '../components/ui/Primitives';
 
 type CalcMode = 'box' | 'price' | 'budget';
 
+const num = (v: string) => {
+  const n = parseFloat(v);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+};
+
 export const QuantityCalcView: React.FC = () => {
   const { state } = useApp();
   const [mode, setMode] = useState<CalcMode>('box');
   const [selectedProdId, setSelectedProdId] = useState('');
 
-  // Mode 1: Box / Carton -> Pieces & Profit
-  const [boxes, setBoxes] = useState(2);
-  const [pcsPerBox, setPcsPerBox] = useState(24);
-  const [loosePcs, setLoosePcs] = useState(0);
-  const [totalBoxCost, setTotalBoxCost] = useState(792);
-  const [sellPricePerPc, setSellPricePerPc] = useState(20);
+  // Mode 1: Box / Carton -> Pieces & Profit (start completely blank)
+  const [boxes, setBoxes] = useState('');
+  const [pcsPerBox, setPcsPerBox] = useState('');
+  const [loosePcs, setLoosePcs] = useState('');
+  const [totalBoxCost, setTotalBoxCost] = useState('');
+  const [sellPricePerPc, setSellPricePerPc] = useState('');
 
   // Mode 2: Qty * Rate -> Total & Change
-  const [qty, setQty] = useState(12);
-  const [unitRate, setUnitRate] = useState(10);
-  const [discount, setDiscount] = useState(0);
-  const [cashGiven, setCashGiven] = useState(200);
+  const [qty, setQty] = useState('');
+  const [unitRate, setUnitRate] = useState('');
+  const [discount, setDiscount] = useState('');
+  const [cashGiven, setCashGiven] = useState('');
 
   // Mode 3: Budget (₹) -> How many pieces?
-  const [budgetAmt, setBudgetAmt] = useState(200);
-  const [itemPrice, setItemPrice] = useState(14);
+  const [budgetAmt, setBudgetAmt] = useState('');
+  const [itemPrice, setItemPrice] = useState('');
 
   const selectedProduct = useMemo(
     () => state.products.find((p) => p.id === selectedProdId),
@@ -37,38 +42,53 @@ export const QuantityCalcView: React.FC = () => {
     setSelectedProdId(id);
     const p = state.products.find((x) => x.id === id);
     if (!p) return;
-    setUnitRate(p.sellingPrice);
-    setItemPrice(p.sellingPrice);
-    setSellPricePerPc(p.sellingPrice);
-    setTotalBoxCost(roundCurrency(Math.max(1, boxes * pcsPerBox + loosePcs) * p.purchasePrice));
+    setUnitRate(String(p.sellingPrice));
+    setItemPrice(String(p.sellingPrice));
+    setSellPricePerPc(String(p.sellingPrice));
+    const currentPieces = num(boxes) * num(pcsPerBox) + num(loosePcs);
+    if (currentPieces > 0) {
+      setTotalBoxCost(String(roundCurrency(currentPieces * p.purchasePrice)));
+    }
   };
 
   // Mode 1 calculations
-  const totalPieces = Math.max(0, boxes * pcsPerBox + loosePcs);
-  const costPerPiece = totalPieces > 0 ? roundCurrency(totalBoxCost / totalPieces) : 0;
-  const totalSellValue = roundCurrency(totalPieces * sellPricePerPc);
-  const profitPerPiece = roundCurrency(sellPricePerPc - costPerPiece);
-  const totalProfit = roundCurrency(totalSellValue - totalBoxCost);
+  const totalPieces = Math.max(0, num(boxes) * num(pcsPerBox) + num(loosePcs));
+  const boxCostVal = num(totalBoxCost);
+  const sellVal = num(sellPricePerPc);
+  const costPerPiece = totalPieces > 0 ? roundCurrency(boxCostVal / totalPieces) : 0;
+  const totalSellValue = roundCurrency(totalPieces * sellVal);
+  const profitPerPiece = totalPieces > 0 && sellVal > 0 ? roundCurrency(sellVal - costPerPiece) : 0;
+  const totalProfit = sellVal > 0 ? roundCurrency(totalSellValue - boxCostVal) : 0;
 
   // Mode 2 calculations
-  const billSubtotal = roundCurrency(qty * unitRate);
-  const billFinal = roundCurrency(Math.max(0, billSubtotal - discount));
-  const changeToReturn = roundCurrency(cashGiven - billFinal);
+  const qtyVal = num(qty);
+  const rateVal = num(unitRate);
+  const discVal = num(discount);
+  const cashVal = num(cashGiven);
+  const billSubtotal = roundCurrency(qtyVal * rateVal);
+  const billFinal = roundCurrency(Math.max(0, billSubtotal - discVal));
+  const changeToReturn = cashGiven !== '' ? roundCurrency(cashVal - billFinal) : 0;
 
   // Mode 3 calculations
-  const budgetQty = itemPrice > 0 ? Math.floor(budgetAmt / itemPrice) : 0;
-  const budgetUsed = roundCurrency(budgetQty * itemPrice);
-  const budgetLeftover = roundCurrency(Math.max(0, budgetAmt - budgetUsed));
+  const budgetVal = num(budgetAmt);
+  const itemPriceVal = num(itemPrice);
+  const budgetQty = itemPriceVal > 0 ? Math.floor(budgetVal / itemPriceVal) : 0;
+  const budgetUsed = roundCurrency(budgetQty * itemPriceVal);
+  const budgetLeftover = roundCurrency(Math.max(0, budgetVal - budgetUsed));
 
   const resetAll = () => {
     setSelectedProdId('');
-    setBoxes(0);
-    setLoosePcs(0);
-    setTotalBoxCost(0);
-    setQty(1);
-    setDiscount(0);
-    setCashGiven(0);
-    setBudgetAmt(0);
+    setBoxes('');
+    setPcsPerBox('');
+    setLoosePcs('');
+    setTotalBoxCost('');
+    setSellPricePerPc('');
+    setQty('');
+    setUnitRate('');
+    setDiscount('');
+    setCashGiven('');
+    setBudgetAmt('');
+    setItemPrice('');
   };
 
   return (
@@ -79,7 +99,7 @@ export const QuantityCalcView: React.FC = () => {
           <p className="text-xs text-slate-500">Box to pieces, quick bill total & change</p>
         </div>
         <Button variant="outline" size="sm" onClick={resetAll}>
-          <RotateCcw className="w-3.5 h-3.5" /> Reset
+          <RotateCcw className="w-3.5 h-3.5" /> Clear
         </Button>
       </div>
 
@@ -106,28 +126,30 @@ export const QuantityCalcView: React.FC = () => {
       </div>
 
       {/* Optional Product Picker */}
-      <div className="card-surface p-3">
-        <label className="block text-[11px] font-bold text-slate-500 mb-1">
-          Pick a product (optional — auto-fills price)
-        </label>
-        <select
-          value={selectedProdId}
-          onChange={(e) => handlePickProduct(e.target.value)}
-          className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800"
-        >
-          <option value="">-- Enter numbers manually --</option>
-          {state.products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} (Buy {formatINR(p.purchasePrice, true)} • Sell {formatINR(p.sellingPrice)} • Stock {p.stockQty})
-            </option>
-          ))}
-        </select>
-        {selectedProduct && (
-          <p className="text-[11px] text-emerald-700 font-semibold mt-1.5">
-            Selected: {selectedProduct.name} • In stock: {selectedProduct.stockQty} {selectedProduct.unit}
-          </p>
-        )}
-      </div>
+      {state.products.length > 0 && (
+        <div className="card-surface p-3">
+          <label className="block text-[11px] font-bold text-slate-500 mb-1">
+            Pick a product (optional)
+          </label>
+          <select
+            value={selectedProdId}
+            onChange={(e) => handlePickProduct(e.target.value)}
+            className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800"
+          >
+            <option value="">-- Enter manually --</option>
+            {state.products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} (Buy {formatINR(p.purchasePrice, true)} • Sell {formatINR(p.sellingPrice)})
+              </option>
+            ))}
+          </select>
+          {selectedProduct && (
+            <p className="text-[11px] text-emerald-700 font-semibold mt-1.5">
+              {selectedProduct.name} • In stock: {selectedProduct.stockQty} {selectedProduct.unit}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* MODE 1: BOX / DOZEN / CARTON -> PIECES & PROFIT */}
       {mode === 'box' && (
@@ -138,35 +160,37 @@ export const QuantityCalcView: React.FC = () => {
                 label="Boxes / Packs"
                 type="number"
                 min="0"
+                placeholder="0"
                 value={boxes}
-                onChange={(e) => setBoxes(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setBoxes(e.target.value)}
               />
               <InputField
                 label="Pcs per Box"
                 type="number"
-                min="1"
+                min="0"
+                placeholder="0"
                 value={pcsPerBox}
-                onChange={(e) => setPcsPerBox(Math.max(1, Number(e.target.value)))}
+                onChange={(e) => setPcsPerBox(e.target.value)}
               />
               <InputField
                 label="Loose Pcs"
                 type="number"
                 min="0"
+                placeholder="0"
                 value={loosePcs}
-                onChange={(e) => setLoosePcs(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setLoosePcs(e.target.value)}
               />
             </div>
 
-            {/* Quick pack size buttons */}
             <div className="flex flex-wrap gap-1.5">
               <span className="text-[10.5px] font-semibold text-slate-400 self-center mr-1">Pack size:</span>
               {[6, 10, 12, 20, 24, 30, 50, 100].map((n) => (
                 <button
                   key={n}
                   type="button"
-                  onClick={() => setPcsPerBox(n)}
+                  onClick={() => setPcsPerBox(String(n))}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    pcsPerBox === n ? 'bg-[#0F2A4A] text-white' : 'bg-slate-100 text-slate-600'
+                    pcsPerBox === String(n) ? 'bg-[#0F2A4A] text-white' : 'bg-slate-100 text-slate-600'
                   }`}
                 >
                   {n === 12 ? '12 (Dozen)' : n}
@@ -176,25 +200,26 @@ export const QuantityCalcView: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <InputField
-                label="Total Amount Paid (₹)"
+                label="Total Paid (₹)"
                 type="number"
                 min="0"
                 step="0.01"
+                placeholder="0"
                 value={totalBoxCost}
-                onChange={(e) => setTotalBoxCost(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setTotalBoxCost(e.target.value)}
               />
               <InputField
                 label="Sell Price / Pc (₹)"
                 type="number"
                 min="0"
                 step="0.01"
+                placeholder="0"
                 value={sellPricePerPc}
-                onChange={(e) => setSellPricePerPc(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setSellPricePerPc(e.target.value)}
               />
             </div>
           </div>
 
-          {/* Result Card */}
           <div className="rounded-3xl bg-gradient-to-br from-[#0F2A4A] to-[#1E4D87] text-white p-5 space-y-3 shadow-md">
             <div className="flex items-end justify-between">
               <div>
@@ -241,26 +266,27 @@ export const QuantityCalcView: React.FC = () => {
                 type="number"
                 min="0"
                 step="1"
+                placeholder="0"
                 value={qty}
-                onChange={(e) => setQty(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setQty(e.target.value)}
               />
               <InputField
                 label="Price per Item (₹)"
                 type="number"
                 min="0"
                 step="0.01"
+                placeholder="0"
                 value={unitRate}
-                onChange={(e) => setUnitRate(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setUnitRate(e.target.value)}
               />
             </div>
 
-            {/* Quick Qty Tap Buttons */}
             <div className="flex flex-wrap gap-1.5">
               {[-1, 1, 5, 10, 12, 24].map((step) => (
                 <button
                   key={step}
                   type="button"
-                  onClick={() => setQty((prev) => Math.max(0, prev + step))}
+                  onClick={() => setQty(String(Math.max(0, num(qty) + step)))}
                   className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-[#0F2A4A] cursor-pointer"
                 >
                   {step > 0 ? `+${step}` : step}
@@ -273,15 +299,17 @@ export const QuantityCalcView: React.FC = () => {
                 label="Discount (₹)"
                 type="number"
                 min="0"
+                placeholder="0"
                 value={discount}
-                onChange={(e) => setDiscount(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setDiscount(e.target.value)}
               />
               <InputField
                 label="Cash Given (₹)"
                 type="number"
                 min="0"
+                placeholder="0"
                 value={cashGiven}
-                onChange={(e) => setCashGiven(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setCashGiven(e.target.value)}
               />
             </div>
 
@@ -290,7 +318,7 @@ export const QuantityCalcView: React.FC = () => {
                 <button
                   key={note}
                   type="button"
-                  onClick={() => setCashGiven(note)}
+                  onClick={() => setCashGiven(String(note))}
                   className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 cursor-pointer"
                 >
                   ₹{note}
@@ -305,7 +333,7 @@ export const QuantityCalcView: React.FC = () => {
                 <div className="text-xs text-white/80 font-semibold">Final Bill</div>
                 <div className="text-4xl font-extrabold tabular-nums">{formatINR(billFinal, true)}</div>
                 <div className="text-[11px] text-white/80 mt-0.5">
-                  {qty} × {formatINR(unitRate, true)}{discount > 0 ? ` − ${formatINR(discount)}` : ''}
+                  {qtyVal} × {formatINR(rateVal, true)}{discVal > 0 ? ` − ${formatINR(discVal)}` : ''}
                 </div>
               </div>
               <div className="text-right">
@@ -330,16 +358,18 @@ export const QuantityCalcView: React.FC = () => {
                 label="Customer Money (₹)"
                 type="number"
                 min="0"
+                placeholder="0"
                 value={budgetAmt}
-                onChange={(e) => setBudgetAmt(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setBudgetAmt(e.target.value)}
               />
               <InputField
                 label="Price per Item (₹)"
                 type="number"
                 min="0.01"
                 step="0.01"
+                placeholder="0"
                 value={itemPrice}
-                onChange={(e) => setItemPrice(Math.max(0, Number(e.target.value)))}
+                onChange={(e) => setItemPrice(e.target.value)}
               />
             </div>
 
@@ -348,7 +378,7 @@ export const QuantityCalcView: React.FC = () => {
                 <button
                   key={amt}
                   type="button"
-                  onClick={() => setBudgetAmt(amt)}
+                  onClick={() => setBudgetAmt(String(amt))}
                   className="px-3 py-1 rounded-full bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
                 >
                   ₹{amt}
