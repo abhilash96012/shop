@@ -221,6 +221,7 @@ const DATE_PRESETS: { id: DateFilterPreset; label: string }[] = [
   { id: 'yesterday', label: 'Yesterday' },
   { id: 'this_week', label: 'This Week' },
   { id: 'this_month', label: 'This Month' },
+  { id: 'this_year', label: 'This Year' },
   { id: 'all', label: 'All Time' },
   { id: 'custom', label: 'Custom' },
 ];

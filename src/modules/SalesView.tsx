@@ -15,6 +15,7 @@ import {
 import { useApp } from '../context/AppContext';
 import type { DateRange, PaymentMethod, Sale } from '../types/models';
 import { QRCodeSVG } from 'qrcode.react';
+import { SoldItemsBreakdown } from '../components/SoldItemsBreakdown';
 import { exportInvoicePDF } from '../utils/export';
 import { openWhatsAppMessage } from '../utils/whatsapp';
 import {
@@ -277,35 +278,38 @@ export const SalesView: React.FC = () => {
         </div>
       </div>
 
-      {/* Simple 3-Number Summary */}
-      <div className="grid grid-cols-3 gap-2.5">
-        <div className="card-surface p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Sold</div>
-          <div className="text-sm sm:text-base font-extrabold text-[#0F2A4A] tabular-nums mt-0.5">{formatINR(summary.totalSales)}</div>
+      {/* Simple 3-Number Summary (hidden on Items Sold view which has its own qty summary) */}
+      {statusFilter !== 'ITEMS' && (
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="card-surface p-3">
+            <div className="text-[11px] font-semibold text-slate-500">Sold</div>
+            <div className="text-sm sm:text-base font-extrabold text-[#0F2A4A] tabular-nums mt-0.5">{formatINR(summary.totalSales)}</div>
+          </div>
+          <div className="card-surface p-3">
+            <div className="text-[11px] font-semibold text-slate-500">Received</div>
+            <div className="text-sm sm:text-base font-extrabold text-emerald-700 tabular-nums mt-0.5">{formatINR(summary.totalReceived)}</div>
+          </div>
+          <div className="card-surface p-3">
+            <div className="text-[11px] font-semibold text-slate-500">Due</div>
+            <div className="text-sm sm:text-base font-extrabold text-red-600 tabular-nums mt-0.5">{formatINR(summary.totalPending)}</div>
+          </div>
         </div>
-        <div className="card-surface p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Received</div>
-          <div className="text-sm sm:text-base font-extrabold text-emerald-700 tabular-nums mt-0.5">{formatINR(summary.totalReceived)}</div>
-        </div>
-        <div className="card-surface p-3">
-          <div className="text-[11px] font-semibold text-slate-500">Due</div>
-          <div className="text-sm sm:text-base font-extrabold text-red-600 tabular-nums mt-0.5">{formatINR(summary.totalPending)}</div>
-        </div>
-      </div>
+      )}
 
       {/* Search + Simple Pills */}
       <div className="space-y-2">
         <SearchBar value={search} onChange={setSearch} placeholder="Search shop, item or bill no..." />
-        <div className="flex gap-1.5">
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
           {[
             { id: 'ALL', label: 'All Bills' },
             { id: 'PAID', label: 'Paid' },
             { id: 'DUE', label: 'Has Due' },
+            { id: 'ITEMS', label: 'Items Sold' },
           ].map((t) => (
             <button
               key={t.id}
               onClick={() => setStatusFilter(t.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
                 statusFilter === t.id ? 'bg-[#0F2A4A] text-white' : 'bg-white text-slate-600 border border-slate-200'
               }`}
             >
@@ -316,8 +320,15 @@ export const SalesView: React.FC = () => {
         <DateFilterBar range={dateRange} onChange={setDateRange} />
       </div>
 
-      {/* Sales List */}
-      {filtered.length === 0 ? (
+      {/* Items Sold Breakdown OR Sales List */}
+      {statusFilter === 'ITEMS' ? (
+        <SoldItemsBreakdown
+          sales={state.sales}
+          products={state.products}
+          dateRange={dateRange}
+          search={search}
+        />
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={<ShoppingBag className="w-6 h-6" />}
           title="No bills found"

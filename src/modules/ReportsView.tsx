@@ -8,7 +8,8 @@ import {
   getActiveSales,
 } from '../utils/calculations';
 import { exportToExcel, exportToPDF } from '../utils/export';
-import { formatDateDDMMYYYY, formatINR, getDateRangeFromPreset, isDateInRange } from '../utils/format';
+import { buildSoldItemsReport, SoldItemsBreakdown } from '../components/SoldItemsBreakdown';
+import { formatDateDDMMYYYY, formatIndianNumber, formatINR, getDateRangeFromPreset, isDateInRange } from '../utils/format';
 import {
   AccessDeniedView,
   Button,
@@ -16,9 +17,10 @@ import {
   SearchBar,
 } from '../components/ui/Primitives';
 
-type ReportType = 'sales' | 'purchases' | 'stock' | 'expenses' | 'profit';
+type ReportType = 'items_sold' | 'sales' | 'purchases' | 'stock' | 'expenses' | 'profit';
 
 const REPORT_TABS: { id: ReportType; label: string }[] = [
+  { id: 'items_sold', label: 'Items Sold' },
   { id: 'sales', label: 'Sales' },
   { id: 'purchases', label: 'Purchases' },
   { id: 'stock', label: 'Stock' },
@@ -45,6 +47,26 @@ export const ReportsView: React.FC = () => {
     const q = search.trim().toLowerCase();
 
     switch (reportType) {
+      case 'items_sold': {
+        const rep = buildSoldItemsReport(state.sales, state.products, dateRange, q);
+        return {
+          title: 'Items Sold Report',
+          headers: ['Item', 'Total Qty', 'Bills', 'Amount', 'Sold To (Qty)'],
+          rows: rep.byItem.map((it) => [
+            it.productName,
+            `${formatIndianNumber(it.totalQty)} ${it.unit}`,
+            it.billCount,
+            formatINR(it.totalAmount),
+            it.buyers.map((b) => `${b.customerName} (${formatIndianNumber(b.qty)})`).join(', '),
+          ]),
+          summary: [
+            { label: 'Total Qty', value: formatIndianNumber(rep.totalQty) },
+            { label: 'Items', value: String(rep.uniqueItems) },
+            { label: 'Buyers', value: String(rep.uniqueBuyers) },
+            { label: 'Item Sales', value: formatINR(rep.totalAmount) },
+          ],
+        };
+      }
       case 'sales': {
         const list = getActiveSales(state.sales)
           .filter((s) => isDateInRange(s.saleDate, dateRange))
@@ -198,38 +220,48 @@ export const ReportsView: React.FC = () => {
         ))}
       </div>
 
-      <div className="card-surface overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#0F2A4A] text-white">
-                {reportData.headers.map((h) => (
-                  <th key={h} className="px-3.5 py-2.5 font-bold whitespace-nowrap">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {reportData.rows.length === 0 ? (
-                <tr>
-                  <td colSpan={reportData.headers.length} className="px-4 py-8 text-center text-slate-400">
-                    No records found.
-                  </td>
+      {reportType === 'items_sold' ? (
+        <SoldItemsBreakdown
+          sales={state.sales}
+          products={state.products}
+          dateRange={dateRange}
+          search={search}
+          hideSummary
+        />
+      ) : (
+        <div className="card-surface overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#0F2A4A] text-white">
+                  {reportData.headers.map((h) => (
+                    <th key={h} className="px-3.5 py-2.5 font-bold whitespace-nowrap">{h}</th>
+                  ))}
                 </tr>
-              ) : (
-                reportData.rows.map((row, idx) => (
-                  <tr key={idx} className={idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
-                    {row.map((cell, ci) => (
-                      <td key={ci} className="px-3.5 py-2.5 whitespace-nowrap font-medium text-slate-800 tabular-nums">
-                        {cell}
-                      </td>
-                    ))}
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {reportData.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={reportData.headers.length} className="px-4 py-8 text-center text-slate-400">
+                      No records found.
+                    </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  reportData.rows.map((row, idx) => (
+                    <tr key={idx} className={idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
+                      {row.map((cell, ci) => (
+                        <td key={ci} className="px-3.5 py-2.5 whitespace-nowrap font-medium text-slate-800 tabular-nums">
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

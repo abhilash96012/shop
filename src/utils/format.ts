@@ -116,6 +116,10 @@ export function getDateRangeFromPreset(
       const start = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
       return { preset, startDate: start, endDate: todayISO };
     }
+    case 'this_year': {
+      const start = `${today.getFullYear()}-01-01`;
+      return { preset, startDate: start, endDate: todayISO };
+    }
     case 'all':
       return { preset, startDate: '2000-01-01', endDate: '2099-12-31' };
     case 'custom':

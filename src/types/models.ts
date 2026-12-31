@@ -326,7 +326,7 @@ export type ModuleKey =
   | 'settings'
   | 'more';
 
-export type DateFilterPreset = 'today' | 'yesterday' | 'this_week' | 'this_month' | 'all' | 'custom';
+export type DateFilterPreset = 'today' | 'yesterday' | 'this_week' | 'this_month' | 'this_year' | 'all' | 'custom';
 
 export interface DateRange {
   preset: DateFilterPreset;
