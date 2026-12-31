@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
   Edit2,
+  History,
   Package,
   Plus,
   ShoppingBag,
@@ -30,7 +33,8 @@ import {
 type StockTab = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'top_selling' | 'slow_moving';
 
 export const ProductsView: React.FC = () => {
-  const { state, hasPermission, saveProduct, deleteProduct } = useApp();
+  const { state, hasPermission, saveProduct, deleteProduct, navigateTo } = useApp();
+  const [showMoreFields, setShowMoreFields] = useState(false);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [stockTab, setStockTab] = useState<StockTab>('all');
@@ -107,6 +111,7 @@ export const ProductsView: React.FC = () => {
   const openAdd = () => {
     setEditing(null);
     setFormError(null);
+    setShowMoreFields(false);
     setName('');
     setSku('');
     setCategory(PRODUCT_CATEGORIES[0]);
@@ -211,14 +216,19 @@ export const ProductsView: React.FC = () => {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Products</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">Products & Stock</h2>
           <p className="text-xs text-slate-500">{state.products.length} items</p>
         </div>
-        <Button onClick={openAdd}>
-          <Plus className="w-4 h-4" /> Add Product
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigateTo('inventory')}>
+            <History className="w-3.5 h-3.5" /> Adjust / Log
+          </Button>
+          <Button size="sm" onClick={openAdd}>
+            <Plus className="w-4 h-4" /> Add Product
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -337,17 +347,9 @@ export const ProductsView: React.FC = () => {
 
           <InputField label="Product Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter product name" />
 
-          <div className="grid grid-cols-2 gap-3">
-            <InputField label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Optional" />
-            <InputField label="SKU / Code" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Optional" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <SelectField label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
-              {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </SelectField>
-            <InputField label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Pcs / Pack / Bottle" />
-          </div>
+          <SelectField label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
+            {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </SelectField>
 
           <div className="grid grid-cols-2 gap-3">
             <InputField
@@ -389,21 +391,29 @@ export const ProductsView: React.FC = () => {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <SelectField label="Default Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-              {state.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </SelectField>
-            <SelectField label="Purchase Source" value={purchaseSource} onChange={(e) => setPurchaseSource(e.target.value as PurchaseSource)}>
-              {PURCHASE_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </SelectField>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowMoreFields((v) => !v)}
+            className="w-full py-1.5 text-xs font-bold text-slate-500 flex items-center justify-center gap-1 cursor-pointer"
+          >
+            {showMoreFields ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            {showMoreFields ? 'Hide extra details' : 'Unit, supplier or source (optional)'}
+          </button>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Product Image (Optional)</label>
-            <input type="file" accept="image/*" onChange={handleImagePick} className="text-xs text-slate-500" />
-          </div>
-
-          <TextAreaField label="Description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+          {showMoreFields && (
+            <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-2 gap-3">
+                <InputField label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Pcs / Pack / Bottle" />
+                <SelectField label="Bought From" value={purchaseSource} onChange={(e) => setPurchaseSource(e.target.value as PurchaseSource)}>
+                  {PURCHASE_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </SelectField>
+              </div>
+              <SelectField label="Default Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+                {state.suppliers.length === 0 && <option value="">None</option>}
+                {state.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </SelectField>
+            </div>
+          )}
 
           <div className="flex gap-2.5 pt-2">
             <Button type="button" variant="secondary" fullWidth onClick={() => setShowForm(false)}>Cancel</Button>

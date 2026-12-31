@@ -4,10 +4,11 @@ import {
   Edit2,
   History,
   MapPin,
-  MessageSquare,
+  MessageCircle,
   Package,
   Phone,
   Plus,
+  Repeat,
   ShoppingBag,
   Trash2,
   Wallet,
@@ -17,6 +18,7 @@ import { PAYMENT_METHODS } from '../data/seedData';
 import type { Customer, PaymentMethod } from '../types/models';
 import { computeCustomerStats, getActiveSales } from '../utils/calculations';
 import { exportToPDF } from '../utils/export';
+import { openWhatsAppMessage } from '../utils/whatsapp';
 import { formatDateDDMMYYYY, formatINR, isOverdue, roundCurrency, toISODate } from '../utils/format';
 import { isValidIndianMobile } from '../utils/validators';
 import {
@@ -50,7 +52,7 @@ interface TimelineEntry {
 }
 
 export const CustomersView: React.FC = () => {
-  const { state, hasPermission, saveCustomer, deleteCustomer, recordPayment, showToast } = useApp();
+  const { state, hasPermission, saveCustomer, deleteCustomer, recordPayment, startRepeatOrder, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [areaFilter, setAreaFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'shops' | 'due'>('ALL');
@@ -263,9 +265,23 @@ export const CustomersView: React.FC = () => {
 
   const handleShareReminder = () => {
     if (!viewing || !viewingHistory) return;
-    const msg = `Namaste ${viewing.name}, from ${state.businessProfile.shopName}.\nTotal billed: ${formatINR(viewingHistory.stats.totalPurchases)}\nPaid: ${formatINR(viewingHistory.stats.totalPaid)}\nPending balance: ${formatINR(viewingHistory.stats.outstanding)}\nUPI: ${state.businessProfile.upiId || '-'}`;
-    if (navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
-    showToast('Shop summary & due reminder copied!', 'info');
+    const msg = `Namaste ${viewing.name}, from ${state.businessProfile.shopName}.\nTotal billed: ${formatINR(viewingHistory.stats.totalPurchases)}\nPaid: ${formatINR(viewingHistory.stats.totalPaid)}\nPending balance: ${formatINR(viewingHistory.stats.outstanding)}${state.businessProfile.upiId ? `\nUPI: ${state.businessProfile.upiId}` : ''}\nThank you!`;
+    openWhatsAppMessage(viewing.mobile, msg);
+    showToast('Opening WhatsApp...', 'info');
+  };
+
+  const handleRepeatLastOrder = () => {
+    if (!viewing || !viewingHistory || viewingHistory.salesDesc.length === 0) return;
+    const lastBill = viewingHistory.salesDesc[0];
+    startRepeatOrder({
+      customerId: viewing.id,
+      items: lastBill.items.map((i) => ({
+        productId: i.productId,
+        quantity: i.quantity,
+        sellingPrice: i.sellingPrice,
+      })),
+    });
+    setViewing(null);
   };
 
   const handleQuickPaySubmit = (e: React.FormEvent) => {
@@ -415,12 +431,12 @@ export const CustomersView: React.FC = () => {
             </div>
 
             {/* Quick Action Buttons */}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {viewingHistory.openBills.length > 0 && (
                 <Button
                   variant="success"
                   size="sm"
-                  fullWidth
+                  className="flex-1"
                   onClick={() => {
                     const bill = viewingHistory.openBills[0];
                     setQuickPayInvoice({ id: bill.id, pending: bill.pendingAmount });
@@ -433,11 +449,16 @@ export const CustomersView: React.FC = () => {
                   <Wallet className="w-3.5 h-3.5" /> Collect Due
                 </Button>
               )}
+              {viewingHistory.salesDesc.length > 0 && (
+                <Button variant="primary" size="sm" onClick={handleRepeatLastOrder} title="Repeat last order">
+                  <Repeat className="w-3.5 h-3.5" /> Repeat Order
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={handleShareReminder} title="Send on WhatsApp">
+                <MessageCircle className="w-3.5 h-3.5 text-emerald-700" /> WhatsApp
+              </Button>
               <Button variant="outline" size="sm" onClick={handleExportStatement}>
                 <Download className="w-3.5 h-3.5" /> PDF
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleShareReminder} title="Copy reminder">
-                <MessageSquare className="w-3.5 h-3.5" /> Remind
               </Button>
             </div>
 

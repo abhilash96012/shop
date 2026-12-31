@@ -83,6 +83,11 @@ interface ActionResult {
   id?: string;
 }
 
+export interface RepeatOrderDraft {
+  customerId: string;
+  items: { productId: string; quantity: number; sellingPrice: number }[];
+}
+
 interface AppContextValue {
   state: AppDataState;
   isLoading: boolean;
@@ -95,6 +100,9 @@ interface AppContextValue {
   setActiveModule: (module: ModuleKey) => void;
   navFocusId: string | null;
   navigateTo: (module: ModuleKey, focusId?: string) => void;
+  repeatOrderDraft: RepeatOrderDraft | null;
+  startRepeatOrder: (draft: RepeatOrderDraft) => void;
+  clearRepeatOrderDraft: () => void;
   toasts: ToastMessage[];
   showToast: (message: string, type?: ToastMessage['type']) => void;
   dismissToast: (id: string) => void;
@@ -222,6 +230,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [activeModule, setActiveModule] = useState<ModuleKey>('dashboard');
   const [navFocusId, setNavFocusId] = useState<string | null>(null);
+  const [repeatOrderDraft, setRepeatOrderDraft] = useState<RepeatOrderDraft | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const hydratedRef = useRef(false);
 
@@ -291,6 +300,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveModule(module);
     setNavFocusId(focusId || null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const startRepeatOrder = useCallback((draft: RepeatOrderDraft) => {
+    setRepeatOrderDraft(draft);
+    setActiveModule('sales');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const clearRepeatOrderDraft = useCallback(() => {
+    setRepeatOrderDraft(null);
   }, []);
 
   const hasPermission = useCallback(
@@ -1727,6 +1746,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveModule,
     navFocusId,
     navigateTo,
+    repeatOrderDraft,
+    startRepeatOrder,
+    clearRepeatOrderDraft,
     toasts,
     showToast,
     dismissToast,

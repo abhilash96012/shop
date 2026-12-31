@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
   Download,
+  MessageCircle,
   Minus,
   Plus,
   Printer,
@@ -14,6 +15,7 @@ import {
 import { useApp } from '../context/AppContext';
 import type { DateRange, PaymentMethod, Sale } from '../types/models';
 import { exportInvoicePDF } from '../utils/export';
+import { openWhatsAppMessage } from '../utils/whatsapp';
 import {
   daysAgoISO,
   formatDateDDMMYYYY,
@@ -47,7 +49,7 @@ interface SaleDraftItem {
 }
 
 export const SalesView: React.FC = () => {
-  const { state, hasPermission, createSale, cancelOrReturnSale } = useApp();
+  const { state, hasPermission, createSale, cancelOrReturnSale, repeatOrderDraft, clearRepeatOrderDraft, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [dateRange, setDateRange] = useState<DateRange>(() => getDateRangeFromPreset('all'));
@@ -107,6 +109,44 @@ export const SalesView: React.FC = () => {
   );
   const finalTotal = roundCurrency(Math.max(0, subtotal - billDiscount));
 
+  /** Find last price sold to this particular shop for a given product */
+  const getLastPriceForShop = (custId: string, prodId: string): { price: number; isCustom: boolean } => {
+    const prod = state.products.find((p) => p.id === prodId);
+    const defaultPrice = prod?.sellingPrice || 0;
+    const prevSales = [...state.sales]
+      .filter((s) => s.status === 'Completed' && s.customerId === custId)
+      .sort((a, b) => b.saleDate.localeCompare(a.saleDate));
+    for (const s of prevSales) {
+      const hit = s.items.find((i) => i.productId === prodId);
+      if (hit) return { price: hit.sellingPrice, isCustom: true };
+    }
+    return { price: defaultPrice, isCustom: false };
+  };
+
+  // Auto-open New Bill when "Repeat Order" is tapped in Shops & History
+  useEffect(() => {
+    if (!repeatOrderDraft) return;
+    setFormError(null);
+    setShowExtras(false);
+    setCustomerId(repeatOrderDraft.customerId);
+    setSaleDate(toISODate());
+    setDueDate(daysAgoISO(-(state.settings.defaultPaymentTermsDays || 7)));
+    const draftLines = repeatOrderDraft.items.map((it) => ({
+      productId: it.productId,
+      quantity: it.quantity,
+      sellingPrice: it.sellingPrice,
+      discount: 0,
+    }));
+    setLines(draftLines);
+    setBillDiscount(0);
+    setPaymentMethod('Cash');
+    const total = roundCurrency(draftLines.reduce((a, l) => a + l.quantity * l.sellingPrice, 0));
+    setAmountReceived(total);
+    setNotes('');
+    setShowForm(true);
+    clearRepeatOrderDraft();
+  }, [repeatOrderDraft, clearRepeatOrderDraft, state.settings.defaultPaymentTermsDays]);
+
   const openNewSale = () => {
     setFormError(null);
     setShowExtras(false);
@@ -147,8 +187,7 @@ export const SalesView: React.FC = () => {
       if (i !== idx) return l;
       const next = { ...l, ...patch };
       if (patch.productId) {
-        const prod = state.products.find((p) => p.id === patch.productId);
-        if (prod) next.sellingPrice = prod.sellingPrice;
+        next.sellingPrice = getLastPriceForShop(customerId, patch.productId).price;
       }
       if (next.quantity < 1) next.quantity = 1;
       return next;
@@ -289,7 +328,22 @@ export const SalesView: React.FC = () => {
         <form onSubmit={handleSaveSale} className="space-y-4">
           {formError && <ErrorBanner message={formError} onDismiss={() => setFormError(null)} />}
 
-          <SelectField label="Shop / Customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+          <SelectField
+            label="Shop / Customer"
+            value={customerId}
+            onChange={(e) => {
+              const nextCustId = e.target.value;
+              setCustomerId(nextCustId);
+              // Update line prices to last price sold to this shop
+              const updated = lines.map((l) => ({
+                ...l,
+                sellingPrice: getLastPriceForShop(nextCustId, l.productId).price,
+              }));
+              setLines(updated);
+              const nextTotal = roundCurrency(Math.max(0, updated.reduce((a, l) => a + l.quantity * l.sellingPrice - l.discount, 0) - billDiscount));
+              syncReceivedIfFull(nextTotal, paymentMethod);
+            }}
+          >
             {state.customers.length === 0 && <option value="">Add a shop/customer first</option>}
             {state.customers.map((c) => (
               <option key={c.id} value={c.id}>
@@ -520,8 +574,23 @@ export const SalesView: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 no-print">
+            <div className="grid grid-cols-3 gap-2 no-print">
               <Button
+                variant="success"
+                size="sm"
+                onClick={() => {
+                  const itemsText = viewingInvoice.items
+                    .map((i) => `• ${i.quantity}× ${i.productName} = ${formatINR(i.lineTotal)}`)
+                    .join('\n');
+                  const msg = `*${state.businessProfile.shopName}*\nBill: ${viewingInvoice.id} (${formatDateDDMMYYYY(viewingInvoice.saleDate)})\n\n${itemsText}\n\nTotal: *${formatINR(viewingInvoice.finalTotal)}*\nPaid: ${formatINR(viewingInvoice.amountReceived)}${viewingInvoice.pendingAmount > 0 ? `\nDue: *${formatINR(viewingInvoice.pendingAmount)}*` : ''}${state.businessProfile.upiId ? `\nUPI: ${state.businessProfile.upiId}` : ''}`;
+                  openWhatsAppMessage(invoiceCustomer?.mobile, msg);
+                  showToast('Opening WhatsApp...', 'info');
+                }}
+              >
+                <MessageCircle className="w-4 h-4" /> WhatsApp
+              </Button>
+              <Button
+                size="sm"
                 onClick={() =>
                   exportInvoicePDF(
                     viewingInvoice,
@@ -531,9 +600,9 @@ export const SalesView: React.FC = () => {
                   )
                 }
               >
-                <Download className="w-4 h-4" /> Save PDF
+                <Download className="w-4 h-4" /> PDF
               </Button>
-              <Button variant="outline" onClick={() => window.print()}>
+              <Button variant="outline" size="sm" onClick={() => window.print()}>
                 <Printer className="w-4 h-4" /> Print
               </Button>
             </div>

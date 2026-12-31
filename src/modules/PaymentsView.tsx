@@ -13,6 +13,7 @@ import { PAYMENT_METHODS } from '../data/seedData';
 import type { PaymentMethod } from '../types/models';
 import { getActivePurchases, getActiveSales } from '../utils/calculations';
 import { formatDateDDMMYYYY, formatINR, isOverdue, toISODate } from '../utils/format';
+import { openWhatsAppMessage } from '../utils/whatsapp';
 import {
   AccessDeniedView,
   Badge,
@@ -99,12 +100,11 @@ export const PaymentsView: React.FC = () => {
     setPayTarget(null);
   };
 
-  const copyReminder = (customerName: string, invoiceId: string, balance: number) => {
-    const msg = `Namaste ${customerName}, friendly reminder from ${state.businessProfile.shopName}. Balance of ${formatINR(balance)} is pending against invoice ${invoiceId}. UPI: ${state.businessProfile.upiId || 'N/A'}. Thank you!`;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(msg).catch(() => {});
-    }
-    showToast('Payment reminder copied to clipboard!', 'info');
+  const copyReminder = (customerId: string, customerName: string, invoiceId: string, balance: number) => {
+    const cust = state.customers.find((c) => c.id === customerId);
+    const msg = `Namaste ${customerName}, friendly reminder from ${state.businessProfile.shopName}. Balance of ${formatINR(balance)} is pending against bill ${invoiceId}.${state.businessProfile.upiId ? ` UPI: ${state.businessProfile.upiId}.` : ''} Thank you!`;
+    openWhatsAppMessage(cust?.mobile, msg);
+    showToast('Opening WhatsApp reminder...', 'info');
   };
 
   return (
@@ -232,10 +232,10 @@ export const PaymentsView: React.FC = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => copyReminder(s.customerName, s.id, s.pendingAmount)}
-                      title="Copy payment reminder message"
+                      onClick={() => copyReminder(s.customerId, s.customerName, s.id, s.pendingAmount)}
+                      title="Send reminder on WhatsApp"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" /> Remind
+                      <MessageSquare className="w-3.5 h-3.5 text-emerald-700" /> WhatsApp
                     </Button>
                   </div>
                 </div>

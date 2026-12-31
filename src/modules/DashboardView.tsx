@@ -71,6 +71,28 @@ export const DashboardView: React.FC = () => {
   const customerDues = useMemo(() => computePendingReceivables(state.sales), [state.sales]);
   const supplierDues = useMemo(() => computePendingPayables(state.purchases), [state.purchases]);
 
+  // Today's Day Close cash breakdown (Cash vs UPI vs Credit vs Cash Expenses)
+  const dayClose = useMemo(() => {
+    const todayISO = getDateRangeFromPreset('today').startDate;
+    const todayPayments = state.payments.filter((p) => p.direction === 'customer' && p.paymentDate === todayISO);
+    const cashIn = todayPayments
+      .filter((p) => p.paymentMethod === 'Cash')
+      .reduce((a, p) => a + p.amount, 0);
+    const upiIn = todayPayments
+      .filter((p) => p.paymentMethod === 'UPI' || p.paymentMethod === 'Bank Transfer')
+      .reduce((a, p) => a + p.amount, 0);
+    const cashExp = state.expenses
+      .filter((e) => e.date === todayISO && e.paymentMethod === 'Cash')
+      .reduce((a, e) => a + e.amount, 0);
+    return {
+      cashIn,
+      upiIn,
+      creditGiven: todaySummary.creditGivenInSales,
+      cashExp,
+      cashInHand: cashIn - cashExp,
+    };
+  }, [state.payments, state.expenses, todaySummary.creditGivenInSales]);
+
   const chartSeries = useMemo(
     () =>
       chartMode === 'daily'
@@ -212,6 +234,36 @@ export const DashboardView: React.FC = () => {
         </div>
         <ArrowRight className="w-4 h-4 text-slate-400" />
       </button>
+
+      {/* Daily Cash Summary ("Day Close") */}
+      {canSeeFinancials && (
+        <div className="card-surface p-3.5 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-extrabold text-slate-900">Today&apos;s Cash Summary</span>
+            <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
+              Cash in Hand: {formatINR(dayClose.cashInHand)}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-2 text-center text-[10.5px]">
+            <div className="rounded-xl bg-slate-50 py-1.5 px-1">
+              <div className="text-slate-500">Cash In</div>
+              <div className="font-extrabold text-slate-900 tabular-nums">{formatINR(dayClose.cashIn)}</div>
+            </div>
+            <div className="rounded-xl bg-slate-50 py-1.5 px-1">
+              <div className="text-slate-500">UPI In</div>
+              <div className="font-extrabold text-[#0F2A4A] tabular-nums">{formatINR(dayClose.upiIn)}</div>
+            </div>
+            <div className="rounded-xl bg-slate-50 py-1.5 px-1">
+              <div className="text-slate-500">Credit</div>
+              <div className="font-extrabold text-amber-700 tabular-nums">{formatINR(dayClose.creditGiven)}</div>
+            </div>
+            <div className="rounded-xl bg-slate-50 py-1.5 px-1">
+              <div className="text-slate-500">Cash Exp</div>
+              <div className="font-extrabold text-red-600 tabular-nums">{formatINR(dayClose.cashExp)}</div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 4 Essential Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
