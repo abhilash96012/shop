@@ -10,7 +10,7 @@ import {
 import { useApp } from '../context/AppContext';
 import type { StockMovementType } from '../types/models';
 import { computeInventorySummary } from '../utils/calculations';
-import { formatDateDDMMYYYY, formatIndianNumber, formatINR, toISODate } from '../utils/format';
+import { formatDateDDMMYYYY, formatIndianNumber, formatINR, formatProductLabel, toISODate } from '../utils/format';
 import {
   AccessDeniedView,
   Badge,
@@ -67,7 +67,7 @@ export const InventoryView: React.FC = () => {
       .filter((p) => {
         if (tab === 'alerts' && p.stockQty > p.minStockLevel) return false;
         if (!q) return true;
-        return p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+        return p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.mrp ? String(p.mrp).includes(q) : false);
       })
       .sort((a, b) => a.stockQty - b.stockQty);
   }, [state.products, search, tab]);
@@ -235,7 +235,7 @@ export const InventoryView: React.FC = () => {
             <div key={p.id} className="card-surface p-3.5 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-bold text-slate-900">{p.name}</span>
+                  <span className="text-sm font-bold text-slate-900">{formatProductLabel(p.name, p.mrp)}</span>
                   <Badge tone={p.stockQty <= 0 ? 'red' : p.stockQty <= p.minStockLevel ? 'amber' : 'green'}>
                     {p.stockQty <= 0 ? 'Out of Stock' : p.stockQty <= p.minStockLevel ? 'Low Stock' : 'Healthy'}
                   </Badge>
@@ -274,7 +274,7 @@ export const InventoryView: React.FC = () => {
           <SelectField label="Product *" value={productId} onChange={(e) => setProductId(e.target.value)}>
             {state.products.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} (Current: {p.stockQty} {p.unit})
+                {formatProductLabel(p.name, p.mrp)} (Current: {p.stockQty} {p.unit})
               </option>
             ))}
           </SelectField>

@@ -21,7 +21,7 @@ import { PRODUCT_CATEGORIES, PURCHASE_SOURCES } from '../data/seedData';
 import type { Product, PurchaseSource } from '../types/models';
 import { computeProductPerformance } from '../utils/calculations';
 import { exportToExcel, exportToPDF } from '../utils/export';
-import { formatDateDDMMYYYY, formatDateTime, formatINR } from '../utils/format';
+import { formatDateDDMMYYYY, formatDateTime, formatINR, formatProductLabel } from '../utils/format';
 import { openWhatsAppMessage } from '../utils/whatsapp';
 import {
   AccessDeniedView,
@@ -80,6 +80,7 @@ export const ProductsView: React.FC = () => {
   const [description, setDescription] = useState('');
   const [unit, setUnit] = useState('');
   const [pcsPerBox, setPcsPerBox] = useState<number>(0);
+  const [mrp, setMrp] = useState<number>(0);
   const [purchasePrice, setPurchasePrice] = useState(0);
   const [sellingPrice, setSellingPrice] = useState(0);
   const [stockQty, setStockQty] = useState(0);
@@ -112,7 +113,8 @@ export const ProductsView: React.FC = () => {
           p.name.toLowerCase().includes(q) ||
           p.brand.toLowerCase().includes(q) ||
           p.category.toLowerCase().includes(q) ||
-          (p.sku || '').toLowerCase().includes(q);
+          (p.sku || '').toLowerCase().includes(q) ||
+          (p.mrp ? String(p.mrp).includes(q) : false);
         if (!hit) return false;
       }
       const sold = unitsSoldMap.get(p.id) || 0;
@@ -147,6 +149,7 @@ export const ProductsView: React.FC = () => {
     setDescription('');
     setUnit('');
     setPcsPerBox(0);
+    setMrp(0);
     setPurchasePrice(0);
     setSellingPrice(0);
     setStockQty(0);
@@ -167,6 +170,7 @@ export const ProductsView: React.FC = () => {
     setDescription(p.description);
     setUnit(p.unit);
     setPcsPerBox(p.pcsPerBox || 0);
+    setMrp(p.mrp || 0);
     setPurchasePrice(p.purchasePrice);
     setSellingPrice(p.sellingPrice);
     setStockQty(p.stockQty);
@@ -174,6 +178,30 @@ export const ProductsView: React.FC = () => {
     setSupplierId(p.supplierId);
     setPurchaseSource(p.purchaseSource);
     setImageUrl(p.imageUrl || '');
+    setShowForm(true);
+  };
+
+  /** 1-tap shortcut to add the same product with a different MRP & price */
+  const openAddAnotherMrp = (p: Product) => {
+    setEditing(null);
+    setFormError(null);
+    setShowMoreFields(false);
+    setName(p.name);
+    setSku('');
+    setCategory(p.category);
+    setBrand(p.brand);
+    setDescription(p.description);
+    setUnit(p.unit);
+    setPcsPerBox(p.pcsPerBox || 0);
+    setMrp(0);
+    setPurchasePrice(0);
+    setSellingPrice(0);
+    setStockQty(0);
+    setMinStockLevel(p.minStockLevel);
+    setSupplierId(p.supplierId);
+    setPurchaseSource(p.purchaseSource);
+    setImageUrl(p.imageUrl || '');
+    setViewing(null);
     setShowForm(true);
   };
 
@@ -223,6 +251,7 @@ export const ProductsView: React.FC = () => {
       brand,
       description,
       unit,
+      mrp: mrp > 0 ? mrp : undefined,
       pcsPerBox: pcsPerBox > 0 ? pcsPerBox : undefined,
       purchasePrice,
       sellingPrice,
@@ -412,7 +441,10 @@ export const ProductsView: React.FC = () => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-bold text-slate-900 line-clamp-1">{p.name}</h3>
+                    <h3 className="text-sm font-bold text-slate-900 line-clamp-1">
+                      {p.name}
+                      {p.mrp ? <span className="ml-1.5 text-[11px] font-bold text-slate-500">MRP {formatINR(p.mrp)}</span> : null}
+                    </h3>
                     <Badge tone={p.stockQty <= 0 ? 'red' : p.stockQty <= p.minStockLevel ? 'amber' : 'green'}>
                       {p.stockQty <= 0 ? 'Out' : `${p.stockQty} ${p.unit}`}
                     </Badge>
@@ -458,7 +490,16 @@ export const ProductsView: React.FC = () => {
             {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </SelectField>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-2.5">
+            <InputField
+              label="MRP (₹)"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="e.g., 10"
+              value={mrp === 0 ? '' : mrp}
+              onChange={(e) => setMrp(e.target.value === '' ? 0 : Number(e.target.value))}
+            />
             <InputField
               label="Buy Price (₹) *"
               type="number"
@@ -569,7 +610,7 @@ export const ProductsView: React.FC = () => {
       <ModalSheet
         open={Boolean(viewing)}
         onClose={() => setViewing(null)}
-        title={viewing?.name || ''}
+        title={viewing ? formatProductLabel(viewing.name, viewing.mrp) : ''}
         subtitle={viewing ? `${viewing.brand} • ${viewing.category} • SKU: ${viewing.sku || 'N/A'}` : ''}
         maxWidthClass="sm:max-w-xl"
       >
@@ -640,24 +681,34 @@ export const ProductsView: React.FC = () => {
               )}
             </div>
 
-            <div className="flex gap-2 pt-2 border-t border-slate-100">
+            <div className="space-y-2 pt-2 border-t border-slate-100">
               <Button
-                variant="outline"
+                variant="secondary"
+                size="sm"
                 fullWidth
-                onClick={() => {
-                  const p = viewing;
-                  setViewing(null);
-                  openEdit(p);
-                }}
+                onClick={() => openAddAnotherMrp(viewing)}
               >
-                <Edit2 className="w-4 h-4" /> Edit Product
+                <Plus className="w-4 h-4" /> Add Same Item (Different MRP / Price)
               </Button>
-              <Button
-                variant="danger"
-                onClick={() => setDeleteTarget(viewing)}
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  fullWidth
+                  onClick={() => {
+                    const p = viewing;
+                    setViewing(null);
+                    openEdit(p);
+                  }}
+                >
+                  <Edit2 className="w-4 h-4" /> Edit Product
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => setDeleteTarget(viewing)}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
           </div>
         )}
@@ -708,7 +759,7 @@ export const ProductsView: React.FC = () => {
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-extrabold text-slate-900">{rec.product.name}</span>
+                          <span className="font-extrabold text-slate-900">{formatProductLabel(rec.product.name, rec.product.mrp)}</span>
                           {rec.product.category && <Badge tone="slate">{rec.product.category}</Badge>}
                         </div>
                         <div className="text-[10.5px] text-slate-500 mt-0.5">
@@ -802,7 +853,7 @@ export const ProductsView: React.FC = () => {
                   className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-slate-900 truncate">{p.name}</div>
+                    <div className="font-bold text-slate-900 truncate">{formatProductLabel(p.name, p.mrp)}</div>
                     <div className="text-[10.5px] text-slate-500">
                       Left: <span className={p.stockQty <= 0 ? 'text-red-600 font-bold' : 'text-amber-700 font-bold'}>{p.stockQty} {p.unit}</span> (alert at {p.minStockLevel})
                     </div>
@@ -835,6 +886,7 @@ export const ProductsView: React.FC = () => {
                     .filter((p) => (reorderQtys[p.id] || 0) > 0)
                     .map((p) => ({
                       Item: p.name,
+                      'MRP (₹)': p.mrp || '',
                       'Current Stock': p.stockQty,
                       'Order Qty': reorderQtys[p.id] || 0,
                       Unit: p.unit,
@@ -857,7 +909,7 @@ export const ProductsView: React.FC = () => {
                     return;
                   }
                   const lines = chosen
-                    .map((p) => `• ${p.name} — ${reorderQtys[p.id]} ${p.unit || 'pcs'}`)
+                    .map((p) => `• ${formatProductLabel(p.name, p.mrp)} — ${reorderQtys[p.id]} ${p.unit || 'pcs'}`)
                     .join('\n');
                   const msg = `*${state.businessProfile.shopName} — Stock Order*\n\nPlease send these items:\n${lines}\n\nThank you!`;
                   openWhatsAppMessage(supplier?.contactNumber, msg);
@@ -915,7 +967,7 @@ export const ProductsView: React.FC = () => {
                   <tbody className="divide-y divide-slate-100">
                     {priceListProducts.map((p, idx) => (
                       <tr key={p.id} className={idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
-                        <td className="px-3 py-2 font-bold text-slate-900">{p.name}</td>
+                        <td className="px-3 py-2 font-bold text-slate-900">{formatProductLabel(p.name, p.mrp)}</td>
                         <td className="px-3 py-2 text-right text-slate-500">
                           {p.pcsPerBox ? `${p.pcsPerBox}/box` : p.unit || 'pc'}
                         </td>
@@ -934,7 +986,7 @@ export const ProductsView: React.FC = () => {
                   size="sm"
                   onClick={() => {
                     const lines = priceListProducts
-                      .map((p) => `• ${p.name} — ${formatINR(p.sellingPrice)}${p.unit ? ` / ${p.unit}` : ''}${p.pcsPerBox ? ` (${p.pcsPerBox}/box)` : ''}`)
+                      .map((p) => `• ${formatProductLabel(p.name, p.mrp)} — ${formatINR(p.sellingPrice)}${p.unit ? ` / ${p.unit}` : ''}${p.pcsPerBox ? ` (${p.pcsPerBox}/box)` : ''}`)
                       .join('\n');
                     const msg = `*${state.businessProfile.shopName} — Rate List*\n\n${lines}${state.businessProfile.mobile ? `\n\nOrder: ${state.businessProfile.mobile}` : ''}`;
                     openWhatsAppMessage(undefined, msg);
@@ -952,6 +1004,7 @@ export const ProductsView: React.FC = () => {
                       'shop_price_list',
                       priceListProducts.map((p) => ({
                         Item: p.name,
+                        'MRP (₹)': p.mrp || '',
                         Category: p.category,
                         Unit: p.unit,
                         'Pcs/Box': p.pcsPerBox || '',
@@ -971,10 +1024,10 @@ export const ProductsView: React.FC = () => {
                       title: 'Rate List',
                       subtitle: priceListInStockOnly ? 'In-stock items' : 'All items',
                       businessName: state.businessProfile.shopName,
-                      headers: ['Item', 'Category', 'Pack', 'Rate'],
+                      headers: ['Item', 'MRP', 'Pack', 'Rate'],
                       rows: priceListProducts.map((p) => [
                         p.name,
-                        p.category,
+                        p.mrp ? formatINR(p.mrp) : '-',
                         p.pcsPerBox ? `${p.pcsPerBox}/box` : p.unit || 'pc',
                         formatINR(p.sellingPrice),
                       ]),

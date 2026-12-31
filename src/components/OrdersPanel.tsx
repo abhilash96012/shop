@@ -12,7 +12,14 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { CustomerOrder, CustomerOrderStatus } from '../types/models';
-import { formatDateDDMMYYYY, formatINR, roundCurrency, toISODate } from '../utils/format';
+import {
+  formatDateDDMMYYYY,
+  formatINR,
+  formatProductLabel,
+  roundCurrency,
+  shortProductLabel,
+  toISODate,
+} from '../utils/format';
 import { openWhatsAppMessage } from '../utils/whatsapp';
 import {
   Badge,
@@ -259,7 +266,7 @@ export const OrdersPanel: React.FC<{ search: string }> = ({ search }) => {
                       <Badge tone={STATUS_TONE[o.status]}>{o.status}</Badge>
                     </div>
                     <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {o.id} • {formatDateDDMMYYYY(o.orderDate)} • {o.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
+                      {o.id} • {formatDateDDMMYYYY(o.orderDate)} • {o.items.map((i) => `${i.quantity}× ${shortProductLabel(i.productName)}`).join(', ')}
                     </div>
                     {o.notes && (
                       <div className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 inline-block max-w-full truncate">
@@ -426,7 +433,7 @@ export const OrdersPanel: React.FC<{ search: string }> = ({ search }) => {
                     >
                       {state.products.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} — ₹{p.sellingPrice}
+                          {formatProductLabel(p.name, p.mrp)} — ₹{p.sellingPrice}
                         </option>
                       ))}
                     </select>
@@ -512,13 +519,23 @@ export const OrdersPanel: React.FC<{ search: string }> = ({ search }) => {
                         </div>
                       )}
                     </div>
-                    <div className="text-right">
+                    <div className="text-right space-y-0.5">
                       <div className="text-xs font-extrabold text-[#0F2A4A] tabular-nums">
                         {formatINR(line.quantity * line.sellingPrice)}
                       </div>
-                      {line.entryMode === 'box' && (
-                        <div className="text-[10px] text-slate-500">{line.quantity} pcs</div>
-                      )}
+                      <label className="inline-flex items-center gap-1 text-[10px] text-slate-500">
+                        <span>@ ₹</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={line.sellingPrice === 0 ? '' : line.sellingPrice}
+                          placeholder="0"
+                          onChange={(e) => updateLine(idx, { sellingPrice: e.target.value === '' ? 0 : Number(e.target.value) })}
+                          className="w-12 h-6 rounded-md border border-slate-200 bg-white px-1 text-right text-[10.5px] font-bold text-[#0F2A4A] tabular-nums"
+                          aria-label="Selling price per unit"
+                        />
+                      </label>
                     </div>
                   </div>
                 </div>

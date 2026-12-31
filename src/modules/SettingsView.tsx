@@ -86,6 +86,7 @@ export const SettingsView: React.FC = () => {
         name: 'Products',
         rows: state.products.map((p) => ({
           Name: p.name,
+          'MRP (₹)': p.mrp || '',
           Category: p.category,
           Unit: p.unit,
           'Pcs/Box': p.pcsPerBox || '',

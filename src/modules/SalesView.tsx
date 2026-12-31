@@ -24,10 +24,12 @@ import {
   formatDateDDMMYYYY,
   formatDateTime,
   formatINR,
+  formatProductLabel,
   getDateRangeFromPreset,
   isDateInRange,
   isOverdue,
   roundCurrency,
+  shortProductLabel,
   toISODate,
 } from '../utils/format';
 import {
@@ -378,7 +380,7 @@ export const SalesView: React.FC = () => {
                     {overdue && <Badge tone="red">Overdue</Badge>}
                   </div>
                   <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                    {formatDateDDMMYYYY(s.saleDate)} • {s.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
+                    {formatDateDDMMYYYY(s.saleDate)} • {s.items.map((i) => `${i.quantity}× ${shortProductLabel(i.productName)}`).join(', ')}
                   </div>
                   {s.notes && (
                     <div className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 inline-block max-w-full truncate">
@@ -550,7 +552,7 @@ export const SalesView: React.FC = () => {
                     >
                       {state.products.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} — ₹{p.sellingPrice} ({p.stockQty} left)
+                          {formatProductLabel(p.name, p.mrp)} — ₹{p.sellingPrice} ({p.stockQty} left)
                         </option>
                       ))}
                     </select>
@@ -640,13 +642,23 @@ export const SalesView: React.FC = () => {
                       )}
                     </div>
 
-                    <div className="text-right shrink-0">
+                    <div className="text-right shrink-0 space-y-0.5">
                       <div className="text-sm font-extrabold text-[#0F2A4A] tabular-nums">
                         {formatINR(line.quantity * line.sellingPrice)}
                       </div>
-                      <div className="text-[10.5px] text-slate-500">
-                        {line.entryMode === 'box' ? `= ${line.quantity} pcs × ₹${line.sellingPrice}` : `₹${line.sellingPrice} each`}
-                      </div>
+                      <label className="inline-flex items-center gap-1 text-[10.5px] text-slate-500">
+                        <span>@ ₹</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={line.sellingPrice === 0 ? '' : line.sellingPrice}
+                          placeholder="0"
+                          onChange={(e) => updateLine(idx, { sellingPrice: e.target.value === '' ? 0 : Number(e.target.value) })}
+                          className="w-14 h-6 rounded-md border border-slate-200 bg-white px-1.5 text-right text-[11px] font-bold text-[#0F2A4A] tabular-nums"
+                          aria-label="Selling price per unit"
+                        />
+                      </label>
                     </div>
                   </div>
                   {line.entryMode === 'box' && (
@@ -1026,7 +1038,7 @@ export const SalesView: React.FC = () => {
                           Bill date: {formatDateDDMMYYYY(rec.sale.saleDate)} • Deleted: {formatDateTime(rec.deletedAt)}
                         </div>
                         <div className="text-[10.5px] text-slate-600 truncate mt-0.5">
-                          {rec.sale.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
+                          {rec.sale.items.map((i) => `${i.quantity}× ${shortProductLabel(i.productName)}`).join(', ')}
                         </div>
                       </div>
                       <div className="font-extrabold text-[#0F2A4A] tabular-nums shrink-0">

@@ -47,6 +47,7 @@ import {
 } from '../utils/calculations';
 import {
   formatINR,
+  formatProductLabel,
   generateDocId,
   generateUid,
   isOverdue,
@@ -735,6 +736,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (input.id) {
         const existing = state.products.find((p) => p.id === input.id);
         if (!existing) return { ok: false, error: 'Product not found.' };
+        const editedMrp = input.mrp && input.mrp > 0 ? roundCurrency(input.mrp) : undefined;
         setState((prev) => ({
           ...prev,
           products: prev.products.map((p) =>
@@ -742,6 +744,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ? {
                   ...p,
                   ...input,
+                  name: input.name.trim(),
+                  mrp: editedMrp,
                   weightedAvgCost:
                     input.weightedAvgCost ?? (existing.weightedAvgCost || input.purchasePrice),
                   syncStatus: 'pending_sync',
@@ -751,7 +755,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : p
           ),
           syncQueue: [
-            makeQueueItem('product', input.id!, 'UPDATE', `Updated product: ${input.name}`),
+            makeQueueItem('product', input.id!, 'UPDATE', `Updated product: ${formatProductLabel(input.name, editedMrp)}`),
             ...prev.syncQueue,
           ],
         }));
@@ -759,11 +763,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: true, id: input.id };
       }
 
-      const duplicate = state.products.find(
-        (p) => p.name.trim().toLowerCase() === input.name.trim().toLowerCase()
-      );
+      const incomingMrp = input.mrp && input.mrp > 0 ? roundCurrency(input.mrp) : undefined;
+      const incomingPrice = roundCurrency(input.sellingPrice);
+      const isSameVariant = (p: Product) =>
+        p.name.trim().toLowerCase() === input.name.trim().toLowerCase() &&
+        (p.mrp || 0) === (incomingMrp || 0) &&
+        roundCurrency(p.sellingPrice) === incomingPrice;
+
+      const duplicate = state.products.find(isSameVariant);
       if (duplicate) {
-        return { ok: false, error: `A product named "${duplicate.name}" already exists.` };
+        return {
+          ok: false,
+          error: `"${formatProductLabel(duplicate.name, duplicate.mrp)}" at ₹${duplicate.sellingPrice} already exists. Change MRP or sell price to add a separate pack.`,
+        };
       }
 
       const id = generateUid('prod');
@@ -771,6 +783,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...input,
         id,
         name: input.name.trim(),
+        mrp: incomingMrp,
         weightedAvgCost: roundCurrency(input.weightedAvgCost ?? input.purchasePrice),
         createdAt: today,
         syncStatus: 'pending_sync',
@@ -783,7 +796,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               {
                 id: generateUid('mv'),
                 productId: id,
-                productName: newProduct.name,
+                productName: formatProductLabel(newProduct.name, newProduct.mrp),
                 movementType: 'STOCK_IN',
                 quantityChange: input.stockQty,
                 balanceAfter: input.stockQty,
@@ -853,12 +866,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const rec = (state.deletedProducts || []).find((p) => p.id === productId);
       if (!rec) return { ok: false, error: 'Deleted product not found.' };
       const duplicate = state.products.find(
-        (p) => p.name.trim().toLowerCase() === rec.product.name.trim().toLowerCase()
+        (p) =>
+          p.name.trim().toLowerCase() === rec.product.name.trim().toLowerCase() &&
+          (p.mrp || 0) === (rec.product.mrp || 0) &&
+          roundCurrency(p.sellingPrice) === roundCurrency(rec.product.sellingPrice)
       );
       if (duplicate) {
         return {
           ok: false,
-          error: `A product named "${duplicate.name}" already exists. Rename or delete it first.`,
+          error: `"${formatProductLabel(duplicate.name, duplicate.mrp)}" at ₹${duplicate.sellingPrice} already exists. Rename or delete it first.`,
         };
       }
       const now = new Date().toISOString();
@@ -941,7 +957,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return {
           id: generateUid('pi'),
           productId: prod.id,
-          productName: prod.name,
+          productName: formatProductLabel(prod.name, prod.mrp),
+          mrp: prod.mrp,
           category: prod.category,
           quantity: it.quantity,
           unitPrice: it.unitPrice,
@@ -1351,7 +1368,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const mv: StockMovement = {
         id: generateUid('mv'),
         productId: prod.id,
-        productName: prod.name,
+        productName: formatProductLabel(prod.name, prod.mrp),
         movementType: input.movementType,
         quantityChange: delta,
         balanceAfter: newQty,
@@ -1424,7 +1441,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return {
           id: generateUid('si'),
           productId: prod.id,
-          productName: prod.name,
+          productName: formatProductLabel(prod.name, prod.mrp),
+          mrp: prod.mrp,
           quantity: it.quantity,
           sellingPrice: it.sellingPrice,
           unitCostAtSale: prod.weightedAvgCost || prod.purchasePrice,
@@ -1739,7 +1757,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const price = roundCurrency(Math.max(0, it.sellingPrice));
         return {
           productId: it.productId,
-          productName: prod?.name || 'Item',
+          productName: formatProductLabel(prod?.name || 'Item', prod?.mrp),
+          mrp: prod?.mrp,
           quantity: qty,
           unit: prod?.unit || 'pcs',
           sellingPrice: price,

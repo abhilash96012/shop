@@ -118,6 +118,7 @@ export interface Product extends SyncMeta {
   brand: string;
   description: string;
   unit: string;
+  mrp?: number; // Printed MRP (lets same item exist with different MRPs & prices)
   pcsPerBox?: number; // Default pieces per box/pack for fast Box billing
   purchasePrice: number; // Latest/base purchase price
   weightedAvgCost: number; // Weighted average landed cost (incl. allocated delivery/transport)
@@ -133,6 +134,7 @@ export interface PurchaseLineItem {
   id: string;
   productId: string;
   productName: string;
+  mrp?: number;
   category: string;
   quantity: number;
   unitPrice: number;
@@ -169,6 +171,7 @@ export interface SaleLineItem {
   id: string;
   productId: string;
   productName: string;
+  mrp?: number;
   quantity: number;
   sellingPrice: number;
   unitCostAtSale: number; // Snapshot of WAC at time of sale for accurate historical COGS
@@ -363,6 +366,7 @@ export type CustomerOrderStatus = 'Pending' | 'Confirmed' | 'Billed' | 'Cancelle
 export interface CustomerOrderItem {
   productId: string;
   productName: string;
+  mrp?: number;
   quantity: number;
   unit: string;
   sellingPrice: number;

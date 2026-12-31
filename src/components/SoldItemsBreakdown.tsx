@@ -3,7 +3,7 @@ import { Calendar, ChevronDown, ChevronUp, FileSpreadsheet, Package, Users } fro
 import type { DateRange, Product, Sale } from '../types/models';
 import { getActiveSales } from '../utils/calculations';
 import { exportMultiSheetExcel } from '../utils/export';
-import { formatDateDDMMYYYY, formatIndianNumber, formatINR, isDateInRange, roundCurrency } from '../utils/format';
+import { formatDateDDMMYYYY, formatIndianNumber, formatINR, isDateInRange, roundCurrency, shortProductLabel } from '../utils/format';
 import { Badge, Button, EmptyState } from './ui/Primitives';
 
 export interface ItemBuyerRow {
@@ -547,7 +547,7 @@ export const SoldItemsBreakdown: React.FC<{
             const isOpen = expandedKey === key;
             const itemPreview = d.items
               .slice(0, 3)
-              .map((i) => `${formatIndianNumber(i.qty)}× ${i.productName.split(' (')[0]}`)
+              .map((i) => `${formatIndianNumber(i.qty)}× ${shortProductLabel(i.productName)}`)
               .join(', ');
             const extraItems = d.items.length - 3;
             return (
@@ -617,7 +617,7 @@ export const SoldItemsBreakdown: React.FC<{
             const isOpen = expandedKey === key;
             const itemPreview = sh.items
               .slice(0, 2)
-              .map((i) => `${formatIndianNumber(i.qty)}× ${i.productName.split(' (')[0]}`)
+              .map((i) => `${formatIndianNumber(i.qty)}× ${shortProductLabel(i.productName)}`)
               .join(', ');
             const extraItems = sh.items.length - 2;
             return (

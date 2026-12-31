@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import type { DateRange } from '../types/models';
 import { exportSoldItemsExcel, SoldItemsBreakdown } from '../components/SoldItemsBreakdown';
 import { exportToExcel } from '../utils/export';
-import { formatINR, getDateRangeFromPreset, roundCurrency } from '../utils/format';
+import { formatINR, formatProductLabel, getDateRangeFromPreset, roundCurrency } from '../utils/format';
 import { Button, DateFilterBar, InputField, SearchBar } from '../components/ui/Primitives';
 
 type CalcMode = 'box' | 'price' | 'budget' | 'sold';
@@ -205,7 +205,7 @@ export const QuantityCalcView: React.FC = () => {
             <option value="">-- Enter manually --</option>
             {state.products.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} (Buy {formatINR(p.purchasePrice, true)} • Sell {formatINR(p.sellingPrice)})
+                {formatProductLabel(p.name, p.mrp)} (Buy {formatINR(p.purchasePrice, true)} • Sell {formatINR(p.sellingPrice)})
               </option>
             ))}
           </select>

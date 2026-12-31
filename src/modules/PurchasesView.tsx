@@ -17,9 +17,11 @@ import {
   formatDateDDMMYYYY,
   formatDateTime,
   formatINR,
+  formatProductLabel,
   getDateRangeFromPreset,
   isDateInRange,
   roundCurrency,
+  shortProductLabel,
   toISODate,
 } from '../utils/format';
 import {
@@ -296,7 +298,7 @@ export const PurchasesView: React.FC = () => {
                   {p.status !== 'Confirmed' && <Badge tone="red">{p.status}</Badge>}
                 </div>
                 <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                  {formatDateDDMMYYYY(p.purchaseDate)} • {p.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
+                  {formatDateDDMMYYYY(p.purchaseDate)} • {p.items.map((i) => `${i.quantity}× ${shortProductLabel(i.productName)}`).join(', ')}
                 </div>
                 {p.notes && (
                   <div className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 inline-block max-w-full truncate">
@@ -433,7 +435,9 @@ export const PurchasesView: React.FC = () => {
                     className="flex-1 h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold"
                   >
                     {state.products.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
+                      <option key={p.id} value={p.id}>
+                        {formatProductLabel(p.name, p.mrp)} — Buy ₹{p.purchasePrice}
+                      </option>
                     ))}
                   </select>
                   {lines.length > 1 && (
@@ -837,7 +841,7 @@ export const PurchasesView: React.FC = () => {
                           Purchase date: {formatDateDDMMYYYY(rec.purchase.purchaseDate)} • Deleted: {formatDateTime(rec.deletedAt)}
                         </div>
                         <div className="text-[10.5px] text-slate-600 truncate mt-0.5">
-                          {rec.purchase.items.map((i) => `${i.quantity}× ${i.productName.split(' (')[0]}`).join(', ')}
+                          {rec.purchase.items.map((i) => `${i.quantity}× ${shortProductLabel(i.productName)}`).join(', ')}
                         </div>
                         {rec.purchase.notes && (
                           <div className="text-[10.5px] text-amber-800 bg-amber-50 border border-amber-100 rounded-md px-1.5 py-0.5 mt-1 inline-block max-w-full truncate">

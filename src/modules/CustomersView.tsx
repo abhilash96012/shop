@@ -19,7 +19,7 @@ import type { Customer, PaymentMethod } from '../types/models';
 import { computeCustomerStats, getActiveSales } from '../utils/calculations';
 import { exportToPDF } from '../utils/export';
 import { openWhatsAppMessage } from '../utils/whatsapp';
-import { formatDateDDMMYYYY, formatINR, isOverdue, roundCurrency, toISODate } from '../utils/format';
+import { formatDateDDMMYYYY, formatINR, isOverdue, roundCurrency, shortProductLabel, toISODate } from '../utils/format';
 import { isValidIndianMobile } from '../utils/validators';
 import {
   AccessDeniedView,
@@ -247,7 +247,7 @@ export const CustomersView: React.FC = () => {
         formatDateDDMMYYYY(t.date),
         t.title,
         t.type === 'sale' && t.items
-          ? t.items.map((i) => `${i.qty}x ${i.name.split(' (')[0]}`).join(', ')
+          ? t.items.map((i) => `${i.qty}x ${shortProductLabel(i.name)}`).join(', ')
           : t.subtitle,
         t.type === 'sale' ? formatINR(t.amount) : '-',
         t.type === 'payment' ? formatINR(t.amount) : '-',

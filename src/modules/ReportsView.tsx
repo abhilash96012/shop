@@ -9,7 +9,7 @@ import {
 } from '../utils/calculations';
 import { exportToExcel, exportToPDF } from '../utils/export';
 import { buildSoldItemsReport, exportSoldItemsExcel, SoldItemsBreakdown } from '../components/SoldItemsBreakdown';
-import { formatDateDDMMYYYY, formatIndianNumber, formatINR, getDateRangeFromPreset, isDateInRange } from '../utils/format';
+import { formatDateDDMMYYYY, formatIndianNumber, formatINR, formatProductLabel, getDateRangeFromPreset, isDateInRange } from '../utils/format';
 import {
   AccessDeniedView,
   Button,
@@ -104,8 +104,15 @@ export const ReportsView: React.FC = () => {
         const stockVal = list.reduce((a, p) => a + Math.max(0, p.stockQty) * p.weightedAvgCost, 0);
         return {
           title: 'Stock Report',
-          headers: ['Item', 'Qty Left', 'Buy Price', 'Sell Price', 'Stock Value'],
-          rows: list.map((p) => [p.name, `${p.stockQty} ${p.unit}`, formatINR(p.weightedAvgCost, true), formatINR(p.sellingPrice), formatINR(Math.max(0, p.stockQty) * p.weightedAvgCost)]),
+          headers: ['Item', 'MRP', 'Qty Left', 'Buy Price', 'Sell Price', 'Stock Value'],
+          rows: list.map((p) => [
+            formatProductLabel(p.name, p.mrp),
+            p.mrp ? formatINR(p.mrp) : '-',
+            `${p.stockQty} ${p.unit}`,
+            formatINR(p.weightedAvgCost, true),
+            formatINR(p.sellingPrice),
+            formatINR(Math.max(0, p.stockQty) * p.weightedAvgCost),
+          ]),
           summary: [
             { label: 'Items', value: String(list.length) },
             { label: 'Total Qty', value: String(list.reduce((a, p) => a + Math.max(0, p.stockQty), 0)) },

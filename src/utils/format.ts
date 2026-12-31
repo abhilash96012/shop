@@ -163,3 +163,21 @@ export function generateUid(prefix = 'id'): string {
 export function roundCurrency(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
+
+/** Display label that distinguishes same-named items by MRP (e.g. "Dairy Milk (MRP ₹10)") */
+export function formatProductLabel(name: string, mrp?: number): string {
+  const cleanName = (name || '').trim();
+  if (mrp && mrp > 0) {
+    const cleanMrp = Number.isInteger(mrp) ? String(mrp) : mrp.toFixed(2).replace(/\.?0+$/, '');
+    if (cleanName.toLowerCase().includes(`mrp ₹${cleanMrp.toLowerCase()}`)) return cleanName;
+    return `${cleanName} (MRP ₹${cleanMrp})`;
+  }
+  return cleanName;
+}
+
+/** Keep "(MRP ₹X)" in compact previews while trimming unrelated parenthetical text */
+export function shortProductLabel(name: string): string {
+  if (!name) return '';
+  if (name.includes('(MRP ₹')) return name;
+  return name.split(' (')[0];
+}
