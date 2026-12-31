@@ -67,11 +67,13 @@ export const SalesView: React.FC = () => {
     recordPayment,
     repeatOrderDraft,
     clearRepeatOrderDraft,
+    updateSaleNotes,
     showToast,
   } = useApp();
   const [showBin, setShowBin] = useState(false);
   const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
   const [binError, setBinError] = useState<string | null>(null);
+  const [editBillNote, setEditBillNote] = useState('');
   const deletedBills = state.deletedBills || [];
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -329,7 +331,10 @@ export const SalesView: React.FC = () => {
             return (
               <div
                 key={s.id}
-                onClick={() => setViewingInvoice(s)}
+                onClick={() => {
+                  setViewingInvoice(s);
+                  setEditBillNote(s.notes || '');
+                }}
                 className="card-surface p-3.5 hover:border-[#0F2A4A]/30 cursor-pointer flex items-center justify-between gap-3"
               >
                 <div className="min-w-0 flex-1">
@@ -700,11 +705,25 @@ export const SalesView: React.FC = () => {
                   )}
                 </div>
 
-                {viewingInvoice.notes && (
-                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
-                    <strong>Note:</strong> {viewingInvoice.notes}
-                  </div>
-                )}
+                <div className="space-y-2 no-print">
+                  <TextAreaField
+                    label="Note (delivery / reminder)"
+                    rows={2}
+                    value={editBillNote}
+                    onChange={(e) => setEditBillNote(e.target.value)}
+                    placeholder="Add or edit a note for this bill..."
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const res = updateSaleNotes(viewingInvoice.id, editBillNote.trim());
+                      if (res.ok) setViewingInvoice({ ...viewingInvoice, notes: editBillNote.trim() });
+                    }}
+                  >
+                    Save Note
+                  </Button>
+                </div>
 
                 {/* Live Scannable UPI QR Code — only shown when bill has an unpaid balance! */}
                 {state.businessProfile.upiId && viewingInvoice.status === 'Completed' && viewingInvoice.pendingAmount > 0 && (() => {

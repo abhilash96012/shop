@@ -52,6 +52,7 @@ export const PurchasesView: React.FC = () => {
     hasPermission,
     createPurchase,
     confirmPendingPurchase,
+    updatePurchaseDetails,
     cancelOrReturnPurchase,
     deletePurchase,
     recordPayment,
@@ -64,6 +65,7 @@ export const PurchasesView: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [showExtras, setShowExtras] = useState(false);
   const [viewing, setViewing] = useState<Purchase | null>(null);
+  const [editNote, setEditNote] = useState('');
   const [cancelTarget, setCancelTarget] = useState<{ purchase: Purchase; mode: 'Cancelled' | 'Returned' } | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Purchase | null>(null);
@@ -252,7 +254,10 @@ export const PurchasesView: React.FC = () => {
           {filtered.map((p) => (
             <div
               key={p.id}
-              onClick={() => setViewing(p)}
+              onClick={() => {
+                setViewing(p);
+                setEditNote(p.notes || '');
+              }}
               className="card-surface p-3.5 hover:border-[#0F2A4A]/30 cursor-pointer flex items-center justify-between gap-3"
             >
               <div className="min-w-0 flex-1">
@@ -554,11 +559,25 @@ export const PurchasesView: React.FC = () => {
               )}
             </div>
 
-            {viewing.notes && (
-              <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
-                <strong>Note:</strong> {viewing.notes}
-              </div>
-            )}
+            <div className="space-y-2">
+              <TextAreaField
+                label="Note (delivery / reminder)"
+                rows={2}
+                value={editNote}
+                onChange={(e) => setEditNote(e.target.value)}
+                placeholder="Add or edit a note for this purchase..."
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const res = updatePurchaseDetails(viewing.id, { notes: editNote.trim() });
+                  if (res.ok) setViewing({ ...viewing, notes: editNote.trim() });
+                }}
+              >
+                Save Note
+              </Button>
+            </div>
 
             {viewing.status === 'Confirmed' && viewing.pendingAmount > 0 && (
               <div className="grid grid-cols-2 gap-2">
