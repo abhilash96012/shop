@@ -25,6 +25,7 @@ import {
   AccessDeniedView,
   Badge,
   Button,
+  ConfirmDialog,
   DateFilterBar,
   EmptyState,
   ErrorBanner,
@@ -49,6 +50,7 @@ export const PurchasesView: React.FC = () => {
     createPurchase,
     confirmPendingPurchase,
     cancelOrReturnPurchase,
+    deletePurchase,
     recordPayment,
   } = useApp();
 
@@ -61,6 +63,7 @@ export const PurchasesView: React.FC = () => {
   const [viewing, setViewing] = useState<Purchase | null>(null);
   const [cancelTarget, setCancelTarget] = useState<{ purchase: Purchase; mode: 'Cancelled' | 'Returned' } | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Purchase | null>(null);
 
   // Form state
   const [source, setSource] = useState<PurchaseSource>('Wholesale Market');
@@ -533,15 +536,43 @@ export const PurchasesView: React.FC = () => {
                   <Button variant="outline" size="sm" fullWidth onClick={() => { setCancelReason(''); setCancelTarget({ purchase: viewing, mode: 'Returned' }); }}>
                     <RotateCcw className="w-3.5 h-3.5" /> Return
                   </Button>
-                  <Button variant="danger" size="sm" fullWidth onClick={() => { setCancelReason(''); setCancelTarget({ purchase: viewing, mode: 'Cancelled' }); }}>
+                  <Button variant="outline" size="sm" fullWidth onClick={() => { setCancelReason(''); setCancelTarget({ purchase: viewing, mode: 'Cancelled' }); }}>
                     <XCircle className="w-3.5 h-3.5" /> Cancel
                   </Button>
                 </>
               )}
             </div>
+
+            <div className="pt-2 border-t border-slate-100">
+              <Button variant="danger" size="sm" fullWidth onClick={() => setDeleteTarget(viewing)}>
+                <Trash2 className="w-3.5 h-3.5" /> Delete Purchase Permanently
+              </Button>
+            </div>
           </div>
         )}
       </ModalSheet>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        danger
+        title={`Delete ${deleteTarget?.id}?`}
+        message={
+          deleteTarget?.status === 'Confirmed'
+            ? 'This permanently removes the purchase and its payments, and reverses the added stock.'
+            : 'This permanently removes this cancelled/returned purchase from your records.'
+        }
+        confirmLabel="Delete Purchase"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) {
+            const res = deletePurchase(deleteTarget.id);
+            if (res.ok) {
+              setDeleteTarget(null);
+              setViewing(null);
+            }
+          }
+        }}
+      />
 
       <ModalSheet
         open={Boolean(cancelTarget)}

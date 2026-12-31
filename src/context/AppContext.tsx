@@ -157,6 +157,7 @@ interface AppContextValue {
   updatePurchaseDetails: (id: string, patch: Partial<Pick<Purchase, 'notes' | 'purchaseDate' | 'source' | 'invoiceFileName' | 'invoiceDataUrl' | 'paymentMethod'>>) => ActionResult;
   confirmPendingPurchase: (id: string) => ActionResult;
   cancelOrReturnPurchase: (id: string, newStatus: 'Cancelled' | 'Returned', reason: string) => ActionResult;
+  deletePurchase: (id: string) => ActionResult;
 
   // Inventory
   adjustStock: (input: {
@@ -172,6 +173,7 @@ interface AppContextValue {
   createSale: (input: SaleInput) => ActionResult;
   updateSaleNotes: (id: string, notes: string, dueDate?: string) => ActionResult;
   cancelOrReturnSale: (id: string, newStatus: 'Cancelled' | 'Returned', reason: string) => ActionResult;
+  deleteSale: (id: string) => ActionResult;
 
   // Customers & Areas & Suppliers
   saveCustomer: (input: Omit<Customer, 'id' | 'syncStatus' | 'updatedAt'> & { id?: string }) => ActionResult;
@@ -1128,6 +1130,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [state.purchases, state.products, state.settings.allowNegativeStock, showToast]
   );
 
+  const deletePurchase = useCallback(
+    (id: string): ActionResult => {
+      const purchase = state.purchases.find((p) => p.id === id);
+      if (!purchase) return { ok: false, error: 'Purchase not found.' };
+      const wasConfirmed = purchase.status === 'Confirmed';
+
+      if (wasConfirmed && !state.settings.allowNegativeStock) {
+        for (const item of purchase.items) {
+          const prod = state.products.find((p) => p.id === item.productId);
+          if (prod && prod.stockQty < item.quantity) {
+            return {
+              ok: false,
+              error: `Cannot delete: only ${prod.stockQty} of "${prod.name}" left in stock (need ${item.quantity} to reverse).`,
+            };
+          }
+        }
+      }
+
+      const now = new Date().toISOString();
+      setState((prev) => {
+        let updatedProducts = [...prev.products];
+        if (wasConfirmed) {
+          for (const item of purchase.items) {
+            updatedProducts = updatedProducts.map((p) =>
+              p.id === item.productId
+                ? { ...p, stockQty: roundCurrency(p.stockQty - item.quantity), updatedAt: now }
+                : p
+            );
+          }
+        }
+        return {
+          ...prev,
+          purchases: prev.purchases.filter((p) => p.id !== id),
+          products: updatedProducts,
+          payments: prev.payments.filter((pay) => !(pay.direction === 'supplier' && pay.referenceId === id)),
+          stockMovements: prev.stockMovements.filter((m) => m.referenceId !== id),
+          syncQueue: [makeQueueItem('purchase', id, 'DELETE', `Deleted purchase ${id}`), ...prev.syncQueue],
+        };
+      });
+      showToast(`Purchase ${id} deleted${wasConfirmed ? ' & stock reversed' : ''}.`, 'info');
+      return { ok: true };
+    },
+    [state.purchases, state.products, state.settings.allowNegativeStock, showToast]
+  );
+
   // --- INVENTORY ADJUSTMENTS ---
   const adjustStock = useCallback(
     (input: {
@@ -1407,6 +1454,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       });
       showToast(`Invoice ${id} marked as ${newStatus} & stock restored.`, 'info');
+      return { ok: true };
+    },
+    [state.sales, showToast]
+  );
+
+  const deleteSale = useCallback(
+    (id: string): ActionResult => {
+      const sale = state.sales.find((s) => s.id === id);
+      if (!sale) return { ok: false, error: 'Bill not found.' };
+      const wasCompleted = sale.status === 'Completed';
+      const now = new Date().toISOString();
+
+      setState((prev) => {
+        let updatedProducts = [...prev.products];
+        if (wasCompleted) {
+          for (const item of sale.items) {
+            updatedProducts = updatedProducts.map((p) =>
+              p.id === item.productId
+                ? { ...p, stockQty: roundCurrency(p.stockQty + item.quantity), updatedAt: now }
+                : p
+            );
+          }
+        }
+        return {
+          ...prev,
+          sales: prev.sales.filter((s) => s.id !== id),
+          products: updatedProducts,
+          payments: prev.payments.filter((pay) => !(pay.direction === 'customer' && pay.referenceId === id)),
+          stockMovements: prev.stockMovements.filter((m) => m.referenceId !== id),
+          syncQueue: [makeQueueItem('sale', id, 'DELETE', `Deleted bill ${id}`), ...prev.syncQueue],
+        };
+      });
+      showToast(`Bill ${id} deleted${wasCompleted ? ' & stock restored' : ''}.`, 'info');
       return { ok: true };
     },
     [state.sales, showToast]
@@ -1969,10 +2049,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updatePurchaseDetails,
     confirmPendingPurchase,
     cancelOrReturnPurchase,
+    deletePurchase,
     adjustStock,
     createSale,
     updateSaleNotes,
     cancelOrReturnSale,
+    deleteSale,
     saveCustomer,
     deleteCustomer,
     saveArea,

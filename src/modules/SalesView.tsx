@@ -31,6 +31,7 @@ import {
   AccessDeniedView,
   Badge,
   Button,
+  ConfirmDialog,
   DateFilterBar,
   EmptyState,
   ErrorBanner,
@@ -50,7 +51,7 @@ interface SaleDraftItem {
 }
 
 export const SalesView: React.FC = () => {
-  const { state, hasPermission, createSale, cancelOrReturnSale, recordPayment, repeatOrderDraft, clearRepeatOrderDraft, showToast } = useApp();
+  const { state, hasPermission, createSale, cancelOrReturnSale, deleteSale, recordPayment, repeatOrderDraft, clearRepeatOrderDraft, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [dateRange, setDateRange] = useState<DateRange>(() => getDateRangeFromPreset('all'));
@@ -60,6 +61,7 @@ export const SalesView: React.FC = () => {
   const [viewingInvoice, setViewingInvoice] = useState<Sale | null>(null);
   const [cancelTarget, setCancelTarget] = useState<{ sale: Sale; mode: 'Cancelled' | 'Returned' } | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Sale | null>(null);
 
   // Form state
   const [customerId, setCustomerId] = useState(state.customers[0]?.id || '');
@@ -683,14 +685,42 @@ export const SalesView: React.FC = () => {
                 <Button variant="outline" size="sm" fullWidth onClick={() => { setCancelReason(''); setCancelTarget({ sale: viewingInvoice, mode: 'Returned' }); }}>
                   <RotateCcw className="w-3.5 h-3.5" /> Return
                 </Button>
-                <Button variant="danger" size="sm" fullWidth onClick={() => { setCancelReason(''); setCancelTarget({ sale: viewingInvoice, mode: 'Cancelled' }); }}>
+                <Button variant="outline" size="sm" fullWidth onClick={() => { setCancelReason(''); setCancelTarget({ sale: viewingInvoice, mode: 'Cancelled' }); }}>
                   <XCircle className="w-3.5 h-3.5" /> Cancel
                 </Button>
               </div>
             )}
+
+            <div className="pt-2 border-t border-slate-100 no-print">
+              <Button variant="danger" size="sm" fullWidth onClick={() => setDeleteTarget(viewingInvoice)}>
+                <Trash2 className="w-3.5 h-3.5" /> Delete Bill Permanently
+              </Button>
+            </div>
           </div>
         )}
       </ModalSheet>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        danger
+        title={`Delete ${deleteTarget?.id}?`}
+        message={
+          deleteTarget?.status === 'Completed'
+            ? 'This permanently removes the bill and its payments, and restores the sold items back into stock.'
+            : 'This permanently removes this cancelled/returned bill from your records.'
+        }
+        confirmLabel="Delete Bill"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) {
+            const res = deleteSale(deleteTarget.id);
+            if (res.ok) {
+              setDeleteTarget(null);
+              setViewingInvoice(null);
+            }
+          }
+        }}
+      />
 
       <ModalSheet
         open={Boolean(cancelTarget)}
