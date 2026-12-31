@@ -52,6 +52,7 @@ export const PurchasesView: React.FC = () => {
     state,
     hasPermission,
     createPurchase,
+    saveSupplier,
     confirmPendingPurchase,
     updatePurchaseDetails,
     cancelOrReturnPurchase,
@@ -62,6 +63,10 @@ export const PurchasesView: React.FC = () => {
     recordPayment,
     showToast,
   } = useApp();
+  const [showQuickSupplier, setShowQuickSupplier] = useState(false);
+  const [quickSupName, setQuickSupName] = useState('');
+  const [quickSupPhone, setQuickSupPhone] = useState('');
+  const [quickSupError, setQuickSupError] = useState<string | null>(null);
 
   const [showBin, setShowBin] = useState(false);
   const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
@@ -164,7 +169,15 @@ export const PurchasesView: React.FC = () => {
       const u = { ...l, ...patch };
       if (patch.productId) {
         const prod = state.products.find((p) => p.id === patch.productId);
-        if (prod) u.unitPrice = prod.purchasePrice;
+        if (prod) {
+          u.unitPrice = prod.purchasePrice;
+          if (prod.pcsPerBox && prod.pcsPerBox > 0) {
+            u.pcsPerBox = prod.pcsPerBox;
+            if (u.entryMode === 'box') {
+              u.quantity = (u.boxes || 1) * prod.pcsPerBox;
+            }
+          }
+        }
       }
       return u;
     });
@@ -319,14 +332,89 @@ export const PurchasesView: React.FC = () => {
         <form onSubmit={handleSave} className="space-y-4">
           {formError && <ErrorBanner message={formError} onDismiss={() => setFormError(null)} />}
 
-          <div className="grid grid-cols-2 gap-3">
-            <SelectField label="Bought From" value={source} onChange={(e) => setSource(e.target.value as PurchaseSource)}>
-              {PURCHASE_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </SelectField>
-            <SelectField label="Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-              {state.suppliers.length === 0 && <option value="">Add supplier first</option>}
-              {state.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </SelectField>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-3">
+              <SelectField label="Bought From" value={source} onChange={(e) => setSource(e.target.value as PurchaseSource)}>
+                {PURCHASE_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+              </SelectField>
+              <div className="flex items-end gap-1.5">
+                <div className="flex-1 min-w-0">
+                  <SelectField label="Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+                    {state.suppliers.length === 0 && <option value="">Add supplier first</option>}
+                    {state.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </SelectField>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-11 px-2.5 shrink-0"
+                  title="Quick add supplier"
+                  onClick={() => {
+                    setQuickSupError(null);
+                    setShowQuickSupplier((v) => !v);
+                  }}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            </div>
+
+            {showQuickSupplier && (
+              <div className="rounded-2xl border border-[#0F2A4A]/20 bg-[#F2F6FB] p-3 space-y-2">
+                <div className="text-[11px] font-bold text-[#0F2A4A]">Quick Add Supplier</div>
+                {quickSupError && <ErrorBanner message={quickSupError} onDismiss={() => setQuickSupError(null)} />}
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={quickSupName}
+                    onChange={(e) => setQuickSupName(e.target.value)}
+                    placeholder="Supplier Name *"
+                    className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold"
+                  />
+                  <input
+                    type="tel"
+                    value={quickSupPhone}
+                    onChange={(e) => setQuickSupPhone(e.target.value)}
+                    placeholder="Mobile (optional)"
+                    className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="success"
+                    onClick={() => {
+                      const cleanName = quickSupName.trim();
+                      if (!cleanName) {
+                        setQuickSupError('Enter supplier name.');
+                        return;
+                      }
+                      const res = saveSupplier({
+                        name: cleanName,
+                        contactNumber: quickSupPhone.trim(),
+                        address: '',
+                        city: '',
+                        purchaseSource: source,
+                        gstNumber: '',
+                        notes: '',
+                      });
+                      if (!res.ok) {
+                        setQuickSupError(res.error || 'Could not add supplier.');
+                        return;
+                      }
+                      if (res.id) setSupplierId(res.id);
+                      setQuickSupName('');
+                      setQuickSupPhone('');
+                      setShowQuickSupplier(false);
+                    }}
+                  >
+                    Save & Select
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -366,7 +454,8 @@ export const PurchasesView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        const ppb = line.pcsPerBox || 12;
+                        const prod = state.products.find((p) => p.id === line.productId);
+                        const ppb = line.pcsPerBox || prod?.pcsPerBox || 12;
                         const bx = line.boxes || 1;
                         updateLine(idx, { entryMode: 'box', boxes: bx, pcsPerBox: ppb, quantity: bx * ppb });
                       }}

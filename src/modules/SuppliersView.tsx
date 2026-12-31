@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Edit2, Phone, Plus, Trash2, Truck } from 'lucide-react';
+import { Edit2, MessageCircle, Phone, Plus, Trash2, Truck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PURCHASE_SOURCES } from '../data/seedData';
 import type { PurchaseSource, Supplier } from '../types/models';
 import { computeSupplierStats, getActivePurchases } from '../utils/calculations';
 import { formatDateDDMMYYYY, formatINR } from '../utils/format';
+import { openWhatsAppMessage } from '../utils/whatsapp';
 import {
   AccessDeniedView,
   Badge,
@@ -145,9 +146,15 @@ export const SuppliersView: React.FC = () => {
                     <h3 className="text-sm font-bold text-slate-900 truncate">{s.name}</h3>
                     <div className="flex items-center gap-2 mt-1 flex-wrap">
                       <Badge tone="navy">{s.purchaseSource}</Badge>
-                      <span className="text-[11px] text-slate-500 inline-flex items-center gap-1">
-                        <Phone className="w-3 h-3" /> {s.contactNumber}
-                      </span>
+                      {s.contactNumber && (
+                        <a
+                          href={`tel:${s.contactNumber.replace(/\s+/g, '')}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[11px] text-[#0F2A4A] font-semibold inline-flex items-center gap-1 hover:underline"
+                        >
+                          <Phone className="w-3 h-3" /> {s.contactNumber}
+                        </a>
+                      )}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
@@ -217,11 +224,35 @@ export const SuppliersView: React.FC = () => {
               </div>
             )}
 
-            {viewingLedger.stats.outstanding > 0 && (
-              <Button fullWidth size="sm" onClick={() => navigateTo('payments')}>
-                Record Supplier Payment
-              </Button>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {viewing.contactNumber && (
+                <>
+                  <a
+                    href={`tel:${viewing.contactNumber.replace(/\s+/g, '')}`}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs rounded-xl min-h-[36px] font-semibold bg-white text-[#0F2A4A] border border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
+                  >
+                    <Phone className="w-3.5 h-3.5" /> Call
+                  </a>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      openWhatsAppMessage(
+                        viewing.contactNumber,
+                        `Hello ${viewing.name}, reaching out from ${state.businessProfile.shopName}.`
+                      )
+                    }
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-700" /> WhatsApp
+                  </Button>
+                </>
+              )}
+              {viewingLedger.stats.outstanding > 0 && (
+                <Button size="sm" className="flex-1" onClick={() => navigateTo('payments')}>
+                  Record Payment
+                </Button>
+              )}
+            </div>
 
             <div>
               <h4 className="text-xs font-bold text-slate-800 mb-2">Purchase Ledger ({viewingLedger.purchases.length})</h4>

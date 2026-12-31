@@ -15,6 +15,8 @@ import { LANGUAGE_OPTIONS, useI18n, type AppLanguage } from '../utils/i18n';
 import { useApp } from '../context/AppContext';
 import { DEFAULT_EMPLOYEE_PERMISSIONS } from '../data/seedData';
 import { downloadJSONBackup, exportMultiSheetExcel } from '../utils/export';
+import { buildSoldItemsReport } from '../components/SoldItemsBreakdown';
+import { formatIndianNumber, getDateRangeFromPreset } from '../utils/format';
 import {
   Badge,
   Button,
@@ -77,13 +79,92 @@ export const SettingsView: React.FC = () => {
   };
 
   const handleFullExcelExport = () => {
+    const areaMap = new Map(state.areas.map((a) => [a.id, a.name]));
+    const soldRep = buildSoldItemsReport(state.sales, state.products, getDateRangeFromPreset('all'));
     exportMultiSheetExcel('smart_shop_export', [
-      { name: 'Products', rows: state.products.map((p) => ({ Name: p.name, Category: p.category, Stock: p.stockQty, BuyPrice: p.weightedAvgCost, SellPrice: p.sellingPrice })) },
-      { name: 'Sales', rows: state.sales.map((s) => ({ Bill: s.id, Date: s.saleDate, Customer: s.customerName, Area: s.areaName, Total: s.finalTotal, Received: s.amountReceived, Due: s.pendingAmount })) },
-      { name: 'Purchases', rows: state.purchases.map((p) => ({ Order: p.id, Date: p.purchaseDate, Source: p.source, Supplier: p.supplierName, Total: p.finalCost, Paid: p.amountPaid, Due: p.pendingAmount })) },
-      { name: 'Expenses', rows: state.expenses.map((e) => ({ Date: e.date, Category: e.category, Note: e.description, Amount: e.amount })) },
+      {
+        name: 'Products',
+        rows: state.products.map((p) => ({
+          Name: p.name,
+          Category: p.category,
+          Unit: p.unit,
+          'Pcs/Box': p.pcsPerBox || '',
+          Stock: p.stockQty,
+          BuyPrice: p.weightedAvgCost,
+          SellPrice: p.sellingPrice,
+        })),
+      },
+      {
+        name: 'Sales',
+        rows: state.sales.map((s) => ({
+          Bill: s.id,
+          Date: s.saleDate,
+          Customer: s.customerName,
+          Area: s.areaName,
+          Total: s.finalTotal,
+          Received: s.amountReceived,
+          Due: s.pendingAmount,
+          Note: s.notes || '',
+        })),
+      },
+      {
+        name: 'Items Sold',
+        rows: soldRep.byItem.map((it) => ({
+          Item: it.productName,
+          Unit: it.unit,
+          'Total Qty': it.totalQty,
+          Bills: it.billCount,
+          'Amount (₹)': it.totalAmount,
+          'Sold To (Qty)': it.buyers
+            .map((b) => `${b.customerName} (${formatIndianNumber(b.qty)})`)
+            .join(', '),
+        })),
+      },
+      {
+        name: 'Purchases',
+        rows: state.purchases.map((p) => ({
+          Order: p.id,
+          Date: p.purchaseDate,
+          Source: p.source,
+          Supplier: p.supplierName,
+          Total: p.finalCost,
+          Paid: p.amountPaid,
+          Due: p.pendingAmount,
+          Note: p.notes || '',
+        })),
+      },
+      {
+        name: 'Customers',
+        rows: state.customers.map((c) => ({
+          Name: c.name,
+          Mobile: c.mobile,
+          Area: areaMap.get(c.areaId) || c.city,
+          Type: c.customerType,
+          Address: c.address,
+          Note: c.notes || '',
+        })),
+      },
+      {
+        name: 'Suppliers',
+        rows: state.suppliers.map((s) => ({
+          Name: s.name,
+          Mobile: s.contactNumber,
+          Source: s.purchaseSource,
+          Address: s.address,
+          Note: s.notes || '',
+        })),
+      },
+      {
+        name: 'Expenses',
+        rows: state.expenses.map((e) => ({
+          Date: e.date,
+          Category: e.category,
+          Note: e.description,
+          Amount: e.amount,
+        })),
+      },
     ]);
-    showToast('Excel downloaded!', 'success');
+    showToast('Full Excel backup downloaded (7 sheets)!', 'success');
   };
 
   return (

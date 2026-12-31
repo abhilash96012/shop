@@ -3,7 +3,11 @@ import {
   ChevronDown,
   ChevronUp,
   Edit2,
+  FileSpreadsheet,
+  FileText,
   History,
+  ListChecks,
+  MessageCircle,
   Package,
   Plus,
   RotateCcw,
@@ -16,7 +20,9 @@ import { useApp } from '../context/AppContext';
 import { PRODUCT_CATEGORIES, PURCHASE_SOURCES } from '../data/seedData';
 import type { Product, PurchaseSource } from '../types/models';
 import { computeProductPerformance } from '../utils/calculations';
+import { exportToExcel, exportToPDF } from '../utils/export';
 import { formatDateDDMMYYYY, formatDateTime, formatINR } from '../utils/format';
+import { openWhatsAppMessage } from '../utils/whatsapp';
 import {
   AccessDeniedView,
   Badge,
@@ -49,6 +55,12 @@ export const ProductsView: React.FC = () => {
   const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
   const [binError, setBinError] = useState<string | null>(null);
   const deletedProducts = state.deletedProducts || [];
+  const [showReorder, setShowReorder] = useState(false);
+  const [reorderQtys, setReorderQtys] = useState<Record<string, number>>({});
+  const [reorderSupplierId, setReorderSupplierId] = useState('');
+  const [showPriceList, setShowPriceList] = useState(false);
+  const [priceListInStockOnly, setPriceListInStockOnly] = useState(false);
+  const [priceListSearch, setPriceListSearch] = useState('');
   const [showMoreFields, setShowMoreFields] = useState(false);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -67,6 +79,7 @@ export const ProductsView: React.FC = () => {
   const [brand, setBrand] = useState('');
   const [description, setDescription] = useState('');
   const [unit, setUnit] = useState('');
+  const [pcsPerBox, setPcsPerBox] = useState<number>(0);
   const [purchasePrice, setPurchasePrice] = useState(0);
   const [sellingPrice, setSellingPrice] = useState(0);
   const [stockQty, setStockQty] = useState(0);
@@ -133,6 +146,7 @@ export const ProductsView: React.FC = () => {
     setBrand('');
     setDescription('');
     setUnit('');
+    setPcsPerBox(0);
     setPurchasePrice(0);
     setSellingPrice(0);
     setStockQty(0);
@@ -152,6 +166,7 @@ export const ProductsView: React.FC = () => {
     setBrand(p.brand);
     setDescription(p.description);
     setUnit(p.unit);
+    setPcsPerBox(p.pcsPerBox || 0);
     setPurchasePrice(p.purchasePrice);
     setSellingPrice(p.sellingPrice);
     setStockQty(p.stockQty);
@@ -208,6 +223,7 @@ export const ProductsView: React.FC = () => {
       brand,
       description,
       unit,
+      pcsPerBox: pcsPerBox > 0 ? pcsPerBox : undefined,
       purchasePrice,
       sellingPrice,
       stockQty,
@@ -243,6 +259,32 @@ export const ProductsView: React.FC = () => {
       }));
   }, [viewing, state.sales]);
 
+  const lowOrOutProducts = useMemo(
+    () =>
+      state.products
+        .filter((p) => p.stockQty <= p.minStockLevel)
+        .sort((a, b) => a.stockQty - b.stockQty),
+    [state.products]
+  );
+
+  const openReorderList = () => {
+    const defaults: Record<string, number> = {};
+    for (const p of lowOrOutProducts) {
+      defaults[p.id] = Math.max(p.minStockLevel * 2 - p.stockQty, 10);
+    }
+    setReorderQtys(defaults);
+    setReorderSupplierId(state.suppliers[0]?.id || '');
+    setShowReorder(true);
+  };
+
+  const priceListProducts = useMemo(() => {
+    const q = priceListSearch.trim().toLowerCase();
+    return [...state.products]
+      .filter((p) => (!priceListInStockOnly || p.stockQty > 0))
+      .filter((p) => (!q ? true : p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [state.products, priceListInStockOnly, priceListSearch]);
+
   const TABS: { id: StockTab; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'in_stock', label: 'In Stock' },
@@ -271,6 +313,29 @@ export const ProductsView: React.FC = () => {
             <Plus className="w-4 h-4" /> Add
           </Button>
         </div>
+      </div>
+
+      {/* Quick Tools Strip: Reorder List + Shareable Price List */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={openReorderList}
+          className="card-surface px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold text-[#0F2A4A] hover:border-[#0F2A4A]/30 cursor-pointer"
+        >
+          <ListChecks className="w-4 h-4 text-amber-600" />
+          Reorder List{lowOrOutProducts.length > 0 ? ` (${lowOrOutProducts.length})` : ''}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPriceListSearch('');
+            setShowPriceList(true);
+          }}
+          className="card-surface px-3 py-2.5 flex items-center justify-center gap-1.5 text-xs font-bold text-[#0F2A4A] hover:border-[#0F2A4A]/30 cursor-pointer"
+        >
+          <FileText className="w-4 h-4 text-emerald-700" />
+          Price List
+        </button>
       </div>
 
       {/* Filters */}
@@ -353,7 +418,7 @@ export const ProductsView: React.FC = () => {
                     </Badge>
                   </div>
                   <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                    {p.brand || 'Generic'} • {p.category} • {p.purchaseSource}
+                    {p.brand || 'Generic'} • {p.category} • {p.purchaseSource}{p.pcsPerBox ? ` • ${p.pcsPerBox}/box` : ''}
                   </p>
                   <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
                     <div className="flex items-center gap-3 text-xs">
@@ -472,14 +537,24 @@ export const ProductsView: React.FC = () => {
             <div className="space-y-3 pt-1">
               <div className="grid grid-cols-2 gap-3">
                 <InputField label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Pcs / Pack / Bottle" />
+                <InputField
+                  label="Pcs / Box (auto-fills)"
+                  type="number"
+                  min="1"
+                  placeholder="e.g., 12"
+                  value={pcsPerBox === 0 ? '' : pcsPerBox}
+                  onChange={(e) => setPcsPerBox(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <SelectField label="Bought From" value={purchaseSource} onChange={(e) => setPurchaseSource(e.target.value as PurchaseSource)}>
                   {PURCHASE_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
                 </SelectField>
+                <SelectField label="Default Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+                  {state.suppliers.length === 0 && <option value="">None</option>}
+                  {state.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </SelectField>
               </div>
-              <SelectField label="Default Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-                {state.suppliers.length === 0 && <option value="">None</option>}
-                {state.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </SelectField>
             </div>
           )}
 
@@ -688,6 +763,233 @@ export const ProductsView: React.FC = () => {
           setConfirmEmptyBin(false);
         }}
       />
+
+      {/* Low-Stock Reorder List Modal */}
+      <ModalSheet
+        open={showReorder}
+        onClose={() => setShowReorder(false)}
+        title={`Reorder List (${lowOrOutProducts.length})`}
+        subtitle="Send low-stock order straight to supplier on WhatsApp"
+        maxWidthClass="sm:max-w-lg"
+      >
+        {lowOrOutProducts.length === 0 ? (
+          <EmptyState
+            icon={<ListChecks className="w-6 h-6" />}
+            title="All stock looks good!"
+            description="No products are currently low or out of stock."
+          />
+        ) : (
+          <div className="space-y-3">
+            {state.suppliers.length > 0 && (
+              <SelectField
+                label="Send To Supplier"
+                value={reorderSupplierId}
+                onChange={(e) => setReorderSupplierId(e.target.value)}
+              >
+                <option value="">Pick any contact on WhatsApp</option>
+                {state.suppliers.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}{s.contactNumber ? ` (${s.contactNumber})` : ''}
+                  </option>
+                ))}
+              </SelectField>
+            )}
+
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+              {lowOrOutProducts.map((p) => (
+                <div
+                  key={p.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 truncate">{p.name}</div>
+                    <div className="text-[10.5px] text-slate-500">
+                      Left: <span className={p.stockQty <= 0 ? 'text-red-600 font-bold' : 'text-amber-700 font-bold'}>{p.stockQty} {p.unit}</span> (alert at {p.minStockLevel})
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[10.5px] text-slate-500 font-semibold">Order:</span>
+                    <input
+                      type="number"
+                      min="0"
+                      value={reorderQtys[p.id] ?? 0}
+                      onChange={(e) =>
+                        setReorderQtys((prev) => ({
+                          ...prev,
+                          [p.id]: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      className="w-16 h-9 rounded-lg border border-slate-300 bg-white px-2 text-center font-extrabold tabular-nums"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const rows = lowOrOutProducts
+                    .filter((p) => (reorderQtys[p.id] || 0) > 0)
+                    .map((p) => ({
+                      Item: p.name,
+                      'Current Stock': p.stockQty,
+                      'Order Qty': reorderQtys[p.id] || 0,
+                      Unit: p.unit,
+                      'Pcs/Box': p.pcsPerBox || '',
+                    }));
+                  exportToExcel('Reorder List', 'low_stock_reorder', rows);
+                  showToast('Reorder Excel downloaded!', 'success');
+                }}
+              >
+                <FileSpreadsheet className="w-4 h-4 text-emerald-700" /> Excel
+              </Button>
+              <Button
+                variant="success"
+                size="sm"
+                onClick={() => {
+                  const supplier = state.suppliers.find((s) => s.id === reorderSupplierId);
+                  const chosen = lowOrOutProducts.filter((p) => (reorderQtys[p.id] || 0) > 0);
+                  if (chosen.length === 0) {
+                    showToast('Enter at least one order qty.', 'error');
+                    return;
+                  }
+                  const lines = chosen
+                    .map((p) => `• ${p.name} — ${reorderQtys[p.id]} ${p.unit || 'pcs'}`)
+                    .join('\n');
+                  const msg = `*${state.businessProfile.shopName} — Stock Order*\n\nPlease send these items:\n${lines}\n\nThank you!`;
+                  openWhatsAppMessage(supplier?.contactNumber, msg);
+                  showToast('Opening WhatsApp...', 'info');
+                }}
+              >
+                <MessageCircle className="w-4 h-4" /> Send Order
+              </Button>
+            </div>
+          </div>
+        )}
+      </ModalSheet>
+
+      {/* Shareable Customer Price List Modal */}
+      <ModalSheet
+        open={showPriceList}
+        onClose={() => setShowPriceList(false)}
+        title={`Price List (${priceListProducts.length})`}
+        subtitle="Share selling rates on WhatsApp, Excel or PDF"
+        maxWidthClass="sm:max-w-lg"
+      >
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <SearchBar value={priceListSearch} onChange={setPriceListSearch} placeholder="Filter items..." />
+            <button
+              type="button"
+              onClick={() => setPriceListInStockOnly((v) => !v)}
+              className={`h-11 px-3 rounded-xl text-xs font-bold border whitespace-nowrap cursor-pointer ${
+                priceListInStockOnly
+                  ? 'bg-[#0F2A4A] text-white border-[#0F2A4A]'
+                  : 'bg-white text-slate-600 border-slate-200'
+              }`}
+            >
+              In Stock
+            </button>
+          </div>
+
+          {priceListProducts.length === 0 ? (
+            <EmptyState
+              icon={<FileText className="w-6 h-6" />}
+              title="No products to list"
+              description="Add products or adjust your filter to generate a price list."
+            />
+          ) : (
+            <>
+              <div className="rounded-2xl border border-slate-200 overflow-hidden max-h-72 overflow-y-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#0F2A4A] text-white sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2 font-bold">Item</th>
+                      <th className="px-3 py-2 font-bold text-right">Pack</th>
+                      <th className="px-3 py-2 font-bold text-right">Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {priceListProducts.map((p, idx) => (
+                      <tr key={p.id} className={idx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
+                        <td className="px-3 py-2 font-bold text-slate-900">{p.name}</td>
+                        <td className="px-3 py-2 text-right text-slate-500">
+                          {p.pcsPerBox ? `${p.pcsPerBox}/box` : p.unit || 'pc'}
+                        </td>
+                        <td className="px-3 py-2 text-right font-extrabold text-[#0F2A4A] tabular-nums">
+                          {formatINR(p.sellingPrice)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  variant="success"
+                  size="sm"
+                  onClick={() => {
+                    const lines = priceListProducts
+                      .map((p) => `• ${p.name} — ${formatINR(p.sellingPrice)}${p.unit ? ` / ${p.unit}` : ''}${p.pcsPerBox ? ` (${p.pcsPerBox}/box)` : ''}`)
+                      .join('\n');
+                    const msg = `*${state.businessProfile.shopName} — Rate List*\n\n${lines}${state.businessProfile.mobile ? `\n\nOrder: ${state.businessProfile.mobile}` : ''}`;
+                    openWhatsAppMessage(undefined, msg);
+                    showToast('Opening WhatsApp...', 'info');
+                  }}
+                >
+                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    exportToExcel(
+                      'Price List',
+                      'shop_price_list',
+                      priceListProducts.map((p) => ({
+                        Item: p.name,
+                        Category: p.category,
+                        Unit: p.unit,
+                        'Pcs/Box': p.pcsPerBox || '',
+                        'Rate (₹)': p.sellingPrice,
+                        Available: p.stockQty,
+                      }))
+                    );
+                    showToast('Price list Excel downloaded!', 'success');
+                  }}
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" /> Excel
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    exportToPDF({
+                      title: 'Rate List',
+                      subtitle: priceListInStockOnly ? 'In-stock items' : 'All items',
+                      businessName: state.businessProfile.shopName,
+                      headers: ['Item', 'Category', 'Pack', 'Rate'],
+                      rows: priceListProducts.map((p) => [
+                        p.name,
+                        p.category,
+                        p.pcsPerBox ? `${p.pcsPerBox}/box` : p.unit || 'pc',
+                        formatINR(p.sellingPrice),
+                      ]),
+                      fileName: 'shop_price_list',
+                    });
+                    showToast('Price list PDF downloaded!', 'success');
+                  }}
+                >
+                  <FileText className="w-3.5 h-3.5" /> PDF
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </ModalSheet>
     </div>
   );
 };

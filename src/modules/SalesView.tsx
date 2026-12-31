@@ -60,6 +60,7 @@ export const SalesView: React.FC = () => {
     state,
     hasPermission,
     createSale,
+    saveCustomer,
     cancelOrReturnSale,
     deleteSale,
     restoreDeletedBill,
@@ -71,6 +72,11 @@ export const SalesView: React.FC = () => {
     updateSaleNotes,
     showToast,
   } = useApp();
+  const [showQuickCustomer, setShowQuickCustomer] = useState(false);
+  const [quickCustName, setQuickCustName] = useState('');
+  const [quickCustMobile, setQuickCustMobile] = useState('');
+  const [quickCustAreaId, setQuickCustAreaId] = useState('');
+  const [quickCustError, setQuickCustError] = useState<string | null>(null);
   const [showBin, setShowBin] = useState(false);
   const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
   const [binError, setBinError] = useState<string | null>(null);
@@ -213,7 +219,14 @@ export const SalesView: React.FC = () => {
       if (i !== idx) return l;
       const next = { ...l, ...patch };
       if (patch.productId) {
+        const prod = state.products.find((p) => p.id === patch.productId);
         next.sellingPrice = getLastPriceForShop(customerId, patch.productId).price;
+        if (prod?.pcsPerBox && prod.pcsPerBox > 0) {
+          next.pcsPerBox = prod.pcsPerBox;
+          if (next.entryMode === 'box') {
+            next.quantity = (next.boxes || 1) * prod.pcsPerBox;
+          }
+        }
       }
       if (next.quantity < 1) next.quantity = 1;
       return next;
@@ -392,29 +405,115 @@ export const SalesView: React.FC = () => {
         <form onSubmit={handleSaveSale} className="space-y-4">
           {formError && <ErrorBanner message={formError} onDismiss={() => setFormError(null)} />}
 
-          <SelectField
-            label="Shop / Customer"
-            value={customerId}
-            onChange={(e) => {
-              const nextCustId = e.target.value;
-              setCustomerId(nextCustId);
-              // Update line prices to last price sold to this shop
-              const updated = lines.map((l) => ({
-                ...l,
-                sellingPrice: getLastPriceForShop(nextCustId, l.productId).price,
-              }));
-              setLines(updated);
-              const nextTotal = roundCurrency(Math.max(0, updated.reduce((a, l) => a + l.quantity * l.sellingPrice - l.discount, 0) - billDiscount));
-              syncReceivedIfFull(nextTotal, paymentMethod);
-            }}
-          >
-            {state.customers.length === 0 && <option value="">Add a shop/customer first</option>}
-            {state.customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({state.areas.find((a) => a.id === c.areaId)?.name || c.city})
-              </option>
-            ))}
-          </SelectField>
+          <div className="space-y-2">
+            <div className="flex items-end gap-2">
+              <div className="flex-1 min-w-0">
+                <SelectField
+                  label="Shop / Customer"
+                  value={customerId}
+                  onChange={(e) => {
+                    const nextCustId = e.target.value;
+                    setCustomerId(nextCustId);
+                    // Update line prices to last price sold to this shop
+                    const updated = lines.map((l) => ({
+                      ...l,
+                      sellingPrice: getLastPriceForShop(nextCustId, l.productId).price,
+                    }));
+                    setLines(updated);
+                    const nextTotal = roundCurrency(Math.max(0, updated.reduce((a, l) => a + l.quantity * l.sellingPrice - l.discount, 0) - billDiscount));
+                    syncReceivedIfFull(nextTotal, paymentMethod);
+                  }}
+                >
+                  {state.customers.length === 0 && <option value="">Add a shop/customer first</option>}
+                  {state.customers.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({state.areas.find((a) => a.id === c.areaId)?.name || c.city})
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11 shrink-0"
+                onClick={() => {
+                  setQuickCustError(null);
+                  setQuickCustAreaId(state.areas[0]?.id || '');
+                  setShowQuickCustomer((v) => !v);
+                }}
+              >
+                <Plus className="w-3.5 h-3.5" /> New
+              </Button>
+            </div>
+
+            {showQuickCustomer && (
+              <div className="rounded-2xl border border-[#0F2A4A]/20 bg-[#F2F6FB] p-3 space-y-2">
+                <div className="text-[11px] font-bold text-[#0F2A4A]">Quick Add Shop / Customer</div>
+                {quickCustError && <ErrorBanner message={quickCustError} onDismiss={() => setQuickCustError(null)} />}
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={quickCustName}
+                    onChange={(e) => setQuickCustName(e.target.value)}
+                    placeholder="Shop / Name *"
+                    className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold"
+                  />
+                  <input
+                    type="tel"
+                    value={quickCustMobile}
+                    onChange={(e) => setQuickCustMobile(e.target.value)}
+                    placeholder="Mobile (optional)"
+                    className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  {state.areas.length > 0 && (
+                    <select
+                      value={quickCustAreaId}
+                      onChange={(e) => setQuickCustAreaId(e.target.value)}
+                      className="flex-1 h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold"
+                    >
+                      {state.areas.map((a) => (
+                        <option key={a.id} value={a.id}>{a.name}</option>
+                      ))}
+                    </select>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="success"
+                    onClick={() => {
+                      const cleanName = quickCustName.trim();
+                      if (!cleanName) {
+                        setQuickCustError('Enter shop or customer name.');
+                        return;
+                      }
+                      const res = saveCustomer({
+                        name: cleanName,
+                        mobile: quickCustMobile.trim(),
+                        address: '',
+                        areaId: quickCustAreaId || state.areas[0]?.id || '',
+                        city: state.businessProfile.city || '',
+                        customerType: 'Bulk Buyer',
+                        notes: '',
+                      });
+                      if (!res.ok) {
+                        setQuickCustError(res.error || 'Could not add shop.');
+                        return;
+                      }
+                      if (res.id) setCustomerId(res.id);
+                      setQuickCustName('');
+                      setQuickCustMobile('');
+                      setShowQuickCustomer(false);
+                    }}
+                  >
+                    Save & Select
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Items with BIG + / - buttons */}
           <div className="space-y-2">
@@ -466,7 +565,7 @@ export const SalesView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            const ppb = line.pcsPerBox || 12;
+                            const ppb = line.pcsPerBox || prod?.pcsPerBox || 12;
                             const bx = line.boxes || 1;
                             updateLine(idx, { entryMode: 'box', boxes: bx, pcsPerBox: ppb, quantity: bx * ppb });
                           }}

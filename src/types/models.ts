@@ -118,6 +118,7 @@ export interface Product extends SyncMeta {
   brand: string;
   description: string;
   unit: string;
+  pcsPerBox?: number; // Default pieces per box/pack for fast Box billing
   purchasePrice: number; // Latest/base purchase price
   weightedAvgCost: number; // Weighted average landed cost (incl. allocated delivery/transport)
   sellingPrice: number;

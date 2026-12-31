@@ -50,7 +50,11 @@ export const QuantityCalcView: React.FC = () => {
     setUnitRate(String(p.sellingPrice));
     setItemPrice(String(p.sellingPrice));
     setSellPricePerPc(String(p.sellingPrice));
-    const currentPieces = num(boxes) * num(pcsPerBox) + num(loosePcs);
+    const nextPpb = p.pcsPerBox && p.pcsPerBox > 0 ? p.pcsPerBox : num(pcsPerBox);
+    if (p.pcsPerBox && p.pcsPerBox > 0) {
+      setPcsPerBox(String(p.pcsPerBox));
+    }
+    const currentPieces = num(boxes) * nextPpb + num(loosePcs);
     if (currentPieces > 0) {
       setTotalBoxCost(String(roundCurrency(currentPieces * p.purchasePrice)));
     }

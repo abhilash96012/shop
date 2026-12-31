@@ -376,7 +376,17 @@ export const CustomersView: React.FC = () => {
                       {stats.overdueAmount > 0 && <Badge tone="red">Overdue</Badge>}
                     </div>
                     <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1">
-                      <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3" /> {c.mobile}</span>
+                      {c.mobile ? (
+                        <a
+                          href={`tel:${c.mobile.replace(/\s+/g, '')}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-[#0F2A4A] font-semibold hover:underline"
+                        >
+                          <Phone className="w-3 h-3" /> {c.mobile}
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3" /> -</span>
+                      )}
                       <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" /> {area?.name || c.city}</span>
                     </div>
                   </div>
@@ -460,6 +470,14 @@ export const CustomersView: React.FC = () => {
                 <Button variant="primary" size="sm" onClick={handleRepeatLastOrder} title="Repeat last order">
                   <Repeat className="w-3.5 h-3.5" /> Repeat Order
                 </Button>
+              )}
+              {viewing.mobile && (
+                <a
+                  href={`tel:${viewing.mobile.replace(/\s+/g, '')}`}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs rounded-xl min-h-[36px] font-semibold bg-white text-[#0F2A4A] border border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
+                >
+                  <Phone className="w-3.5 h-3.5 text-[#0F2A4A]" /> Call
+                </a>
               )}
               <Button variant="outline" size="sm" onClick={handleShareReminder} title="Send on WhatsApp">
                 <MessageCircle className="w-3.5 h-3.5 text-emerald-700" /> WhatsApp
