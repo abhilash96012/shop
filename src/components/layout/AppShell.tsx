@@ -4,6 +4,7 @@ import {
   Box,
   Calculator,
   ChevronDown,
+  Download,
   FileBarChart2,
   Grid,
   Home,
@@ -23,6 +24,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import type { ModuleKey } from '../../types/models';
 import { SwitchShopModal } from '../SwitchShopModal';
+import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { useI18n } from '../../utils/i18n';
 
 const PAGE_TITLES: Record<ModuleKey, string> = {
@@ -79,6 +81,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     unreadNotificationCount,
   } = useApp();
   const [showShopSwitcher, setShowShopSwitcher] = useState(false);
+  const { canInstall, installApp } = useInstallPrompt();
   const { t } = useI18n();
   const navLabel = (id: ModuleKey, fallback: string) =>
     id === 'dashboard'
@@ -143,7 +146,16 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           })}
         </nav>
 
-        <div className="p-3 border-t border-white/10">
+        <div className="p-3 border-t border-white/10 space-y-2">
+          {canInstall && (
+            <button
+              type="button"
+              onClick={() => void installApp()}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer transition-all"
+            >
+              <Download className="w-4 h-4" /> Install App
+            </button>
+          )}
           <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-white/5">
             <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-xs font-bold shrink-0">
               {currentUser?.name.slice(0, 1).toUpperCase() || 'U'}

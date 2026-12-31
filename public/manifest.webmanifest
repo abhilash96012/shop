@@ -1,11 +1,12 @@
 {
+  "id": "/",
   "name": "Smart Shop Manager",
   "short_name": "Smart Shop",
   "description": "Simple offline-first shop manager for purchases, stock, sales, dues, and profit.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0F2A4A",
   "theme_color": "#0F2A4A",
   "icons": [
