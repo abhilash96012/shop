@@ -237,9 +237,9 @@ export const ExpensesView: React.FC = () => {
           <SelectField label="Category *" value={category} onChange={(e) => setCategory(e.target.value as ExpenseCategory)}>
             {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </SelectField>
-          <InputField label="Description *" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g., Delivery petrol, packing boxes..." />
+          <InputField label="Description *" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What was it for?" />
           <div className="grid grid-cols-2 gap-3">
-            <InputField label="Amount (₹) *" type="number" min="1" step="0.01" value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+            <InputField label="Amount (₹) *" type="number" min="1" step="0.01" placeholder="0" value={amount === 0 ? '' : amount} onChange={(e) => setAmount(e.target.value === '' ? 0 : Number(e.target.value))} />
             <InputField label="Date *" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <SelectField label="Payment Method" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}>

@@ -416,8 +416,9 @@ export const SalesView: React.FC = () => {
                 type="number"
                 min="0"
                 max={finalTotal}
-                value={amountReceived}
-                onChange={(e) => setAmountReceived(Number(e.target.value))}
+                value={amountReceived === 0 ? '' : amountReceived}
+                placeholder="0"
+                onChange={(e) => setAmountReceived(e.target.value === '' ? 0 : Number(e.target.value))}
                 hint={`Due: ${formatINR(Math.max(0, finalTotal - amountReceived))}`}
               />
               <InputField label="Due Date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
@@ -441,9 +442,10 @@ export const SalesView: React.FC = () => {
                   label="Discount (₹)"
                   type="number"
                   min="0"
-                  value={billDiscount}
+                  placeholder="0"
+                  value={billDiscount === 0 ? '' : billDiscount}
                   onChange={(e) => {
-                    const d = Number(e.target.value);
+                    const d = e.target.value === '' ? 0 : Number(e.target.value);
                     setBillDiscount(d);
                     syncReceivedIfFull(Math.max(0, subtotal - d), paymentMethod);
                   }}

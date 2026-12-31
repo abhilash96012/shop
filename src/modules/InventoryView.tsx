@@ -278,8 +278,9 @@ export const InventoryView: React.FC = () => {
               label="Quantity *"
               type="number"
               min="1"
-              value={quantity}
-              onChange={(e) => setQuantity(Number(e.target.value))}
+              value={quantity === 0 ? '' : quantity}
+              placeholder="0"
+              onChange={(e) => setQuantity(e.target.value === '' ? 0 : Number(e.target.value))}
             />
             <InputField
               label="Date *"

@@ -121,7 +121,7 @@ export const AreasView: React.FC = () => {
       <ModalSheet open={showForm} onClose={() => setShowForm(false)} title={editing ? 'Edit Area' : 'Add Area'}>
         <form onSubmit={handleSave} className="space-y-3.5">
           {formError && <ErrorBanner message={formError} onDismiss={() => setFormError(null)} />}
-          <InputField label="Area Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Main Road, Bus Stand" />
+          <InputField label="Area Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter area name" />
           <InputField label="Visit Day (optional)" value={deliveryDay} onChange={(e) => setDeliveryDay(e.target.value)} placeholder="e.g., Daily, Mon & Thu" />
           <div className="flex gap-2.5 pt-2">
             <Button type="button" variant="secondary" fullWidth onClick={() => setShowForm(false)}>Cancel</Button>

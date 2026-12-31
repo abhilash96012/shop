@@ -377,8 +377,9 @@ export const PurchasesView: React.FC = () => {
               type="number"
               min="0"
               max={finalCost}
-              value={amountPaid}
-              onChange={(e) => setAmountPaid(Number(e.target.value))}
+              value={amountPaid === 0 ? '' : amountPaid}
+              placeholder="0"
+              onChange={(e) => setAmountPaid(e.target.value === '' ? 0 : Number(e.target.value))}
               hint={`Pending to pay: ${formatINR(Math.max(0, finalCost - amountPaid))}`}
             />
           )}
@@ -399,9 +400,10 @@ export const PurchasesView: React.FC = () => {
                   label="Delivery (₹)"
                   type="number"
                   min="0"
-                  value={deliveryCharges}
+                  placeholder="0"
+                  value={deliveryCharges === 0 ? '' : deliveryCharges}
                   onChange={(e) => {
-                    const d = Number(e.target.value);
+                    const d = e.target.value === '' ? 0 : Number(e.target.value);
                     setDeliveryCharges(d);
                     if (paymentMethod !== 'Credit') setAmountPaid(Math.max(0, subtotal + d - discount));
                   }}
@@ -410,9 +412,10 @@ export const PurchasesView: React.FC = () => {
                   label="Discount (₹)"
                   type="number"
                   min="0"
-                  value={discount}
+                  placeholder="0"
+                  value={discount === 0 ? '' : discount}
                   onChange={(e) => {
-                    const d = Number(e.target.value);
+                    const d = e.target.value === '' ? 0 : Number(e.target.value);
                     setDiscount(d);
                     if (paymentMethod !== 'Credit') setAmountPaid(Math.max(0, subtotal + deliveryCharges - d));
                   }}

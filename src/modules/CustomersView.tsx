@@ -616,7 +616,7 @@ export const CustomersView: React.FC = () => {
       <ModalSheet open={showForm} onClose={() => setShowForm(false)} title={editing ? 'Edit Shop / Customer' : 'Add Shop / Customer'}>
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {formError && <ErrorBanner message={formError} onDismiss={() => setFormError(null)} />}
-          <InputField label="Shop / Customer Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Raju Tea Stall, Suresh Kirana" />
+          <InputField label="Shop / Customer Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter shop or customer name" />
           <div className="grid grid-cols-2 gap-3">
             <InputField label="Mobile Number *" value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="10-digit mobile" />
             <SelectField label="Type" value={customerType} onChange={(e) => setCustomerType(e.target.value as Customer['customerType'])}>

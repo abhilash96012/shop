@@ -47,11 +47,11 @@ export const ProductsView: React.FC = () => {
   const [category, setCategory] = useState(PRODUCT_CATEGORIES[0]);
   const [brand, setBrand] = useState('');
   const [description, setDescription] = useState('');
-  const [unit, setUnit] = useState('Pcs');
+  const [unit, setUnit] = useState('');
   const [purchasePrice, setPurchasePrice] = useState(0);
   const [sellingPrice, setSellingPrice] = useState(0);
   const [stockQty, setStockQty] = useState(0);
-  const [minStockLevel, setMinStockLevel] = useState(5);
+  const [minStockLevel, setMinStockLevel] = useState(0);
   const [supplierId, setSupplierId] = useState(state.suppliers[0]?.id || '');
   const [purchaseSource, setPurchaseSource] = useState<PurchaseSource>('Amazon');
   const [imageUrl, setImageUrl] = useState('');
@@ -112,11 +112,11 @@ export const ProductsView: React.FC = () => {
     setCategory(PRODUCT_CATEGORIES[0]);
     setBrand('');
     setDescription('');
-    setUnit('Pcs');
+    setUnit('');
     setPurchasePrice(0);
     setSellingPrice(0);
     setStockQty(0);
-    setMinStockLevel(5);
+    setMinStockLevel(0);
     setSupplierId(state.suppliers[0]?.id || '');
     setPurchaseSource('Amazon');
     setImageUrl('');
@@ -335,10 +335,10 @@ export const ProductsView: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {formError && <ErrorBanner message={formError} onDismiss={() => setFormError(null)} />}
 
-          <InputField label="Product Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Dairy Milk ₹20, Parle-G, Comfort" />
+          <InputField label="Product Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter product name" />
 
           <div className="grid grid-cols-2 gap-3">
-            <InputField label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="e.g., Cadbury, Parle" />
+            <InputField label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Optional" />
             <InputField label="SKU / Code" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Optional" />
           </div>
 
@@ -346,25 +346,27 @@ export const ProductsView: React.FC = () => {
             <SelectField label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
               {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </SelectField>
-            <InputField label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Pcs, Pack, Box, Kg" />
+            <InputField label="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Pcs / Pack / Bottle" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <InputField
-              label="Purchase Price (₹) *"
+              label="Buy Price (₹) *"
               type="number"
               min="0"
               step="0.01"
-              value={purchasePrice}
-              onChange={(e) => setPurchasePrice(Number(e.target.value))}
+              placeholder="0"
+              value={purchasePrice === 0 ? '' : purchasePrice}
+              onChange={(e) => setPurchasePrice(e.target.value === '' ? 0 : Number(e.target.value))}
             />
             <InputField
-              label="Selling Price (₹) *"
+              label="Sell Price (₹) *"
               type="number"
               min="0"
               step="0.01"
-              value={sellingPrice}
-              onChange={(e) => setSellingPrice(Number(e.target.value))}
+              placeholder="0"
+              value={sellingPrice === 0 ? '' : sellingPrice}
+              onChange={(e) => setSellingPrice(e.target.value === '' ? 0 : Number(e.target.value))}
             />
           </div>
 
@@ -373,15 +375,17 @@ export const ProductsView: React.FC = () => {
               label={editing ? 'Available Stock' : 'Opening Stock'}
               type="number"
               min="0"
-              value={stockQty}
-              onChange={(e) => setStockQty(Number(e.target.value))}
+              placeholder="0"
+              value={stockQty === 0 ? '' : stockQty}
+              onChange={(e) => setStockQty(e.target.value === '' ? 0 : Number(e.target.value))}
             />
             <InputField
-              label="Min Stock Alert Level"
+              label="Low Stock Alert At"
               type="number"
               min="0"
-              value={minStockLevel}
-              onChange={(e) => setMinStockLevel(Number(e.target.value))}
+              placeholder="0"
+              value={minStockLevel === 0 ? '' : minStockLevel}
+              onChange={(e) => setMinStockLevel(e.target.value === '' ? 0 : Number(e.target.value))}
             />
           </div>
 
