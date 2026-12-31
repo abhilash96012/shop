@@ -215,13 +215,13 @@ export const PurchasesView: React.FC = () => {
   return (
     <div className="space-y-4 animate-fade-in-up">
       {/* Header Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Purchase Management</h2>
-          <p className="text-xs text-slate-500">Track Amazon, Flipkart, wholesale & local orders</p>
+          <h2 className="text-lg font-extrabold text-slate-900">Purchases</h2>
+          <p className="text-xs text-slate-500">Amazon, Flipkart, wholesale & local buys</p>
         </div>
         <Button onClick={openNewForm} size="md">
-          <Plus className="w-4 h-4" /> New Purchase
+          <Plus className="w-4 h-4" /> Add Purchase
         </Button>
       </div>
 

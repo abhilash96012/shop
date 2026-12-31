@@ -211,10 +211,10 @@ export const ProductsView: React.FC = () => {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Product Catalogue</h2>
-          <p className="text-xs text-slate-500">{state.products.length} products with live WAC & stock tracking</p>
+          <h2 className="text-lg font-extrabold text-slate-900">Products</h2>
+          <p className="text-xs text-slate-500">{state.products.length} items</p>
         </div>
         <Button onClick={openAdd}>
           <Plus className="w-4 h-4" /> Add Product

@@ -174,10 +174,10 @@ export const SalesView: React.FC = () => {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Sales & Invoices</h2>
-          <p className="text-xs text-slate-500">Multi-product billing, partial/credit tracking & PDF invoices</p>
+          <h2 className="text-lg font-extrabold text-slate-900">Sales</h2>
+          <p className="text-xs text-slate-500">Bills, credit & PDF receipts</p>
         </div>
         <Button variant="success" onClick={openNewSale}>
           <Plus className="w-4 h-4" /> New Sale

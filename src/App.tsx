@@ -25,7 +25,7 @@ const AppRouter: React.FC = () => {
   const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
-    const timer = setTimeout(() => setShowSplash(false), 900);
+    const timer = setTimeout(() => setShowSplash(false), 400);
     return () => clearTimeout(timer);
   }, []);
 
