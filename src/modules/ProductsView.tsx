@@ -6,6 +6,7 @@ import {
   History,
   Package,
   Plus,
+  RotateCcw,
   ShoppingBag,
   ShoppingCart,
   Trash2,
@@ -15,7 +16,7 @@ import { useApp } from '../context/AppContext';
 import { PRODUCT_CATEGORIES, PURCHASE_SOURCES } from '../data/seedData';
 import type { Product, PurchaseSource } from '../types/models';
 import { computeProductPerformance } from '../utils/calculations';
-import { formatDateDDMMYYYY, formatINR } from '../utils/format';
+import { formatDateDDMMYYYY, formatDateTime, formatINR } from '../utils/format';
 import {
   AccessDeniedView,
   Badge,
@@ -33,7 +34,21 @@ import {
 type StockTab = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'top_selling' | 'slow_moving';
 
 export const ProductsView: React.FC = () => {
-  const { state, hasPermission, saveProduct, deleteProduct, navigateTo } = useApp();
+  const {
+    state,
+    hasPermission,
+    saveProduct,
+    deleteProduct,
+    restoreDeletedProduct,
+    permanentlyDeleteProduct,
+    emptyProductBin,
+    navigateTo,
+    showToast,
+  } = useApp();
+  const [showBin, setShowBin] = useState(false);
+  const [confirmEmptyBin, setConfirmEmptyBin] = useState(false);
+  const [binError, setBinError] = useState<string | null>(null);
+  const deletedProducts = state.deletedProducts || [];
   const [showMoreFields, setShowMoreFields] = useState(false);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -244,12 +259,16 @@ export const ProductsView: React.FC = () => {
           <h2 className="text-lg font-extrabold text-slate-900">Products & Stock</h2>
           <p className="text-xs text-slate-500">{state.products.length} items</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          <Button variant="outline" size="sm" onClick={() => { setBinError(null); setShowBin(true); }}>
+            <Trash2 className="w-3.5 h-3.5 text-slate-600" />
+            Bin{deletedProducts.length > 0 ? ` (${deletedProducts.length})` : ''}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => navigateTo('inventory')}>
-            <History className="w-3.5 h-3.5" /> Adjust / Log
+            <History className="w-3.5 h-3.5" /> Log
           </Button>
           <Button size="sm" onClick={openAdd}>
-            <Plus className="w-4 h-4" /> Add Product
+            <Plus className="w-4 h-4" /> Add
           </Button>
         </div>
       </div>
@@ -572,16 +591,101 @@ export const ProductsView: React.FC = () => {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         danger
-        title="Delete Product?"
-        message={`Are you sure you want to delete "${deleteTarget?.name}"? Products with existing purchase or sales history cannot be deleted.`}
-        confirmLabel="Delete"
+        title="Move Product to Bin?"
+        message={`"${deleteTarget?.name}" will move to the Deleted Products Bin so you can restore it anytime. Products used in bills or purchases cannot be deleted.`}
+        confirmLabel="Move to Bin"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) {
-            deleteProduct(deleteTarget.id);
+            const res = deleteProduct(deleteTarget.id);
             setDeleteTarget(null);
-            setViewing(null);
+            if (res.ok) {
+              setViewing(null);
+            } else {
+              showToast(res.error || 'Could not delete product.', 'error');
+            }
           }
+        }}
+      />
+
+      {/* Deleted Products Bin Modal */}
+      <ModalSheet
+        open={showBin}
+        onClose={() => setShowBin(false)}
+        title={`Deleted Products Bin (${deletedProducts.length})`}
+        subtitle="Restore products anytime or delete forever"
+        maxWidthClass="sm:max-w-lg"
+      >
+        <div className="space-y-3">
+          {binError && <ErrorBanner message={binError} onDismiss={() => setBinError(null)} />}
+
+          {deletedProducts.length === 0 ? (
+            <EmptyState
+              icon={<Trash2 className="w-6 h-6" />}
+              title="Bin is empty"
+              description="Deleted products are saved here safely so you can restore them anytime."
+            />
+          ) : (
+            <>
+              <div className="space-y-2">
+                {deletedProducts.map((rec) => (
+                  <div key={rec.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-extrabold text-slate-900">{rec.product.name}</span>
+                          {rec.product.category && <Badge tone="slate">{rec.product.category}</Badge>}
+                        </div>
+                        <div className="text-[10.5px] text-slate-500 mt-0.5">
+                          Stock: {rec.product.stockQty} {rec.product.unit} • Deleted: {formatDateTime(rec.deletedAt)}
+                        </div>
+                        <div className="text-[10.5px] text-slate-600 mt-0.5">
+                          Buy: {formatINR(rec.product.purchasePrice, true)} • Sell: {formatINR(rec.product.sellingPrice)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        variant="success"
+                        size="sm"
+                        fullWidth
+                        onClick={() => {
+                          setBinError(null);
+                          const res = restoreDeletedProduct(rec.id);
+                          if (!res.ok) setBinError(res.error || 'Could not restore product.');
+                        }}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" /> Restore
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => permanentlyDeleteProduct(rec.id)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Delete Forever
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <Button variant="outline" size="sm" fullWidth onClick={() => setConfirmEmptyBin(true)}>
+                <Trash2 className="w-3.5 h-3.5 text-red-600" /> Empty Bin ({deletedProducts.length})
+              </Button>
+            </>
+          )}
+        </div>
+      </ModalSheet>
+
+      <ConfirmDialog
+        open={confirmEmptyBin}
+        danger
+        title="Empty Deleted Products Bin?"
+        message="This permanently removes all products inside the bin. They cannot be restored after this."
+        confirmLabel="Empty Bin"
+        onCancel={() => setConfirmEmptyBin(false)}
+        onConfirm={() => {
+          emptyProductBin();
+          setConfirmEmptyBin(false);
         }}
       />
     </div>

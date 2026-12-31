@@ -151,6 +151,9 @@ interface AppContextValue {
   // Products
   saveProduct: (input: Omit<Product, 'id' | 'syncStatus' | 'updatedAt' | 'createdAt' | 'weightedAvgCost'> & { id?: string; weightedAvgCost?: number }) => ActionResult;
   deleteProduct: (id: string) => ActionResult;
+  restoreDeletedProduct: (productId: string) => ActionResult;
+  permanentlyDeleteProduct: (productId: string) => ActionResult;
+  emptyProductBin: () => void;
 
   // Purchases
   createPurchase: (input: PurchaseInput) => ActionResult;
@@ -797,26 +800,85 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteProduct = useCallback(
     (id: string): ActionResult => {
+      const product = state.products.find((p) => p.id === id);
+      if (!product) return { ok: false, error: 'Product not found.' };
       const usedInSale = state.sales.some((s) => s.items.some((i) => i.productId === id));
       const usedInPurchase = state.purchases.some((p) => p.items.some((i) => i.productId === id));
       if (usedInSale || usedInPurchase) {
         return {
           ok: false,
           error:
-            'Cannot delete this product because it is referenced in purchase or sales history. You can set its stock to 0 instead.',
+            'Cannot delete this product because it is used in purchase or sales history. You can set its stock to 0 instead.',
         };
       }
-      setState((prev) => ({
-        ...prev,
-        products: prev.products.filter((p) => p.id !== id),
-        stockMovements: prev.stockMovements.filter((m) => m.productId !== id),
-        syncQueue: [makeQueueItem('product', id, 'DELETE', `Deleted product ${id}`), ...prev.syncQueue],
-      }));
-      showToast('Product deleted.', 'info');
+      const now = new Date().toISOString();
+      setState((prev) => {
+        const linkedMovements = prev.stockMovements.filter((m) => m.productId === id);
+        const binRecord = {
+          id: product.id,
+          deletedAt: now,
+          product,
+          linkedMovements,
+        };
+        return {
+          ...prev,
+          products: prev.products.filter((p) => p.id !== id),
+          deletedProducts: [binRecord, ...(prev.deletedProducts || [])],
+          stockMovements: prev.stockMovements.filter((m) => m.productId !== id),
+          syncQueue: [makeQueueItem('product', id, 'DELETE', `Moved product ${product.name} to bin`), ...prev.syncQueue],
+        };
+      });
+      showToast(`"${product.name}" moved to Bin. Restore anytime from Products → Bin.`, 'info');
       return { ok: true };
     },
-    [state.sales, state.purchases, showToast]
+    [state.products, state.sales, state.purchases, showToast]
   );
+
+  const restoreDeletedProduct = useCallback(
+    (productId: string): ActionResult => {
+      const rec = (state.deletedProducts || []).find((p) => p.id === productId);
+      if (!rec) return { ok: false, error: 'Deleted product not found.' };
+      const duplicate = state.products.find(
+        (p) => p.name.trim().toLowerCase() === rec.product.name.trim().toLowerCase()
+      );
+      if (duplicate) {
+        return {
+          ok: false,
+          error: `A product named "${duplicate.name}" already exists. Rename or delete it first.`,
+        };
+      }
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        products: [{ ...rec.product, updatedAt: now, syncStatus: 'pending_sync' }, ...prev.products],
+        deletedProducts: (prev.deletedProducts || []).filter((p) => p.id !== productId),
+        stockMovements: [...rec.linkedMovements, ...prev.stockMovements],
+        syncQueue: [makeQueueItem('product', productId, 'CREATE', `Restored product ${rec.product.name}`), ...prev.syncQueue],
+      }));
+      showToast(`"${rec.product.name}" restored!`, 'success');
+      return { ok: true };
+    },
+    [state.deletedProducts, state.products, showToast]
+  );
+
+  const permanentlyDeleteProduct = useCallback(
+    (productId: string): ActionResult => {
+      const rec = (state.deletedProducts || []).find((p) => p.id === productId);
+      if (!rec) return { ok: false, error: 'Deleted product not found.' };
+      setState((prev) => ({
+        ...prev,
+        deletedProducts: (prev.deletedProducts || []).filter((p) => p.id !== productId),
+      }));
+      showToast(`"${rec.product.name}" deleted forever.`, 'info');
+      return { ok: true };
+    },
+    [state.deletedProducts, showToast]
+  );
+
+  const emptyProductBin = useCallback(() => {
+    setState((prev) => ({ ...prev, deletedProducts: [] }));
+    showToast('Deleted Products Bin emptied.', 'info');
+  }, [showToast]);
 
   // --- PURCHASES ---
   const createPurchase = useCallback(
@@ -2195,6 +2257,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     hasPermission,
     saveProduct,
     deleteProduct,
+    restoreDeletedProduct,
+    permanentlyDeleteProduct,
+    emptyProductBin,
     createPurchase,
     updatePurchaseDetails,
     confirmPendingPurchase,
