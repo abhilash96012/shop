@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   Calendar,
@@ -287,18 +288,27 @@ export const ModalSheet: React.FC<{
   maxWidthClass?: string;
   children: React.ReactNode;
 }> = ({ open, onClose, title, subtitle, maxWidthClass = 'sm:max-w-lg', children }) => {
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
   if (!open) return null;
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} max-h-[92vh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-slide-up sm:animate-scale-in`}
+        className={`w-full ${maxWidthClass} max-h-[88dvh] sm:max-h-[90vh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-slide-up sm:animate-scale-in`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mt-2.5 sm:hidden" />
-        <div className="flex items-start justify-between gap-3 px-4 py-3.5 border-b border-slate-100">
+        <div className="w-10 h-1 rounded-full bg-slate-300 mx-auto mt-2.5 shrink-0 sm:hidden" />
+        <div className="flex items-start justify-between gap-3 px-4 py-3.5 border-b border-slate-100 shrink-0">
           <div className="min-w-0">
             <h3 className="text-base font-bold text-slate-900 truncate">{title}</h3>
             {subtitle && <p className="text-xs text-slate-500 mt-0.5 truncate">{subtitle}</p>}
@@ -312,9 +322,10 @@ export const ModalSheet: React.FC<{
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="overflow-y-auto px-4 py-4 flex-1 pb-safe">{children}</div>
+        <div className="overflow-y-auto overscroll-contain px-4 py-4 pb-8 flex-1">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
