@@ -34,6 +34,11 @@ import {
 } from '../database/repository';
 import { attemptRealSync, getNetworkStatus } from '../services/sync/syncService';
 import {
+  getCloudSessionUser,
+  pullShopStateFromCloud,
+  pushShopStateToCloud,
+} from '../services/supabase/cloudSync';
+import {
   calculateWeightedAvgCost,
   getActivePurchases,
   getActiveSales,
@@ -250,6 +255,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [repeatOrderDraft, setRepeatOrderDraft] = useState<RepeatOrderDraft | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const hydratedRef = useRef(false);
+  const autoPushTimerRef = useRef<number | null>(null);
+  const skipNextAutoPushRef = useRef(false);
 
   const showToast = useCallback((message: string, type: ToastMessage['type'] = 'success') => {
     const id = generateUid('toast');
@@ -296,7 +303,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  // Persist state changes cleanly to the active shop slot
+  // Auto-pull newer cloud state once on startup when signed into Supabase
+  useEffect(() => {
+    if (!hydratedRef.current || isLoading) return;
+    let cancelled = false;
+    (async () => {
+      const cloudUser = await getCloudSessionUser();
+      if (!cloudUser || cancelled) return;
+      const pulled = await pullShopStateFromCloud();
+      if (cancelled || !pulled.ok || !pulled.data) return;
+      const localTs = state.settings.lastSyncedAt || '';
+      if (!localTs || pulled.data.updatedAt > localTs) {
+        // Only auto-apply if remote timestamp is strictly newer
+        skipNextAutoPushRef.current = true;
+        setState({
+          ...pulled.data.state,
+          settings: {
+            ...pulled.data.state.settings,
+            lastSyncedAt: pulled.data.updatedAt,
+          },
+        });
+        showToast('Synced latest data from cloud!', 'info');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Run once after initial hydration completes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading]);
+
+  // Persist state changes cleanly to the active shop slot + debounced Supabase auto-push
   useEffect(() => {
     if (!hydratedRef.current) return;
     const shopId = activeShopIdRef.current;
@@ -313,7 +350,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       saveShopRegistry({ activeShopId: shopId, shops: next });
       return next;
     });
-  }, [state]);
+
+    if (skipNextAutoPushRef.current) {
+      skipNextAutoPushRef.current = false;
+      return;
+    }
+
+    // Debounced hands-free auto-push to Supabase when online & signed in
+    if (autoPushTimerRef.current) {
+      window.clearTimeout(autoPushTimerRef.current);
+    }
+    if (isOnline && state.settings.autoSyncOnReconnect && state.users.length > 0) {
+      autoPushTimerRef.current = window.setTimeout(async () => {
+        const cloudUser = await getCloudSessionUser();
+        if (!cloudUser) return;
+        const res = await pushShopStateToCloud(state);
+        if (res.ok && res.data?.updatedAt) {
+          skipNextAutoPushRef.current = true;
+          setState((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, lastSyncedAt: res.data!.updatedAt },
+          }));
+        }
+      }, 2500);
+    }
+  }, [state, isOnline]);
 
   // Multi-shop switch / create / remove
   const switchShop = useCallback(

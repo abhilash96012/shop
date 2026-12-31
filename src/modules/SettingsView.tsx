@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { CloudSyncPanel } from '../components/CloudSyncPanel';
+import { LANGUAGE_OPTIONS, useI18n, type AppLanguage } from '../utils/i18n';
 import { useApp } from '../context/AppContext';
 import { DEFAULT_EMPLOYEE_PERMISSIONS } from '../data/seedData';
 import { downloadJSONBackup, exportMultiSheetExcel } from '../utils/export';
@@ -42,6 +43,7 @@ export const SettingsView: React.FC = () => {
   } = useApp();
 
   const [tab, setTab] = useState<SettingsTab>('shop');
+  const { language, setLanguage, t } = useI18n();
   const [profile, setProfile] = useState(state.businessProfile);
   const [oldPwd, setOldPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
@@ -120,6 +122,26 @@ export const SettingsView: React.FC = () => {
             <Button disabled={!isOwner} onClick={() => updateBusinessProfile(profile)} fullWidth>
               Save Shop Details
             </Button>
+          </div>
+
+          <div className="card-surface p-4 space-y-2.5">
+            <h3 className="text-sm font-bold text-slate-900">{t('language')}</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setLanguage(opt.id as AppLanguage)}
+                  className={`py-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                    language === opt.id
+                      ? 'bg-[#0F2A4A] text-white border-[#0F2A4A]'
+                      : 'bg-white text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="card-surface p-4 space-y-3">

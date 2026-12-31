@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Calculator,
+  MessageCircle,
   Package,
   ReceiptIndianRupee,
   ShoppingBag,
@@ -11,6 +12,8 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
+import { openWhatsAppMessage } from '../utils/whatsapp';
+import { useI18n } from '../utils/i18n';
 import {
   Bar,
   BarChart,
@@ -41,7 +44,8 @@ import {
 import { Badge, SectionHeader } from '../components/ui/Primitives';
 
 export const DashboardView: React.FC = () => {
-  const { state, navigateTo, hasPermission } = useApp();
+  const { state, navigateTo, hasPermission, showToast } = useApp();
+  const { t } = useI18n();
   const canSeeFinancials = hasPermission('canViewDashboardFinancials');
   const [chartMode, setChartMode] = useState<'daily' | 'monthly'>('daily');
 
@@ -151,7 +155,7 @@ export const DashboardView: React.FC = () => {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-200">
-                Today&apos;s Sales
+                {t('today_sales')}
               </p>
               <div className="text-3xl font-extrabold tabular-nums mt-0.5">
                 {formatINR(todaySummary.salesRevenue)}
@@ -161,7 +165,7 @@ export const DashboardView: React.FC = () => {
               </p>
             </div>
             <div className="rounded-2xl bg-white/12 px-3.5 py-2 text-right">
-              <div className="text-[10px] font-semibold text-sky-200 uppercase">Today&apos;s Profit</div>
+              <div className="text-[10px] font-semibold text-sky-200 uppercase">{t('today_profit')}</div>
               <div className={`text-lg font-extrabold tabular-nums ${todaySummary.netProfit >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
                 {formatINR(todaySummary.netProfit)}
               </div>
@@ -170,15 +174,15 @@ export const DashboardView: React.FC = () => {
 
           <div className="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-white/15 text-xs">
             <div>
-              <div className="text-sky-200/80 text-[10.5px]">This Month</div>
+              <div className="text-sky-200/80 text-[10.5px]">{t('this_month')}</div>
               <div className="font-extrabold tabular-nums">{formatINR(monthSummary.salesRevenue)}</div>
             </div>
             <div>
-              <div className="text-sky-200/80 text-[10.5px]">Spent / Exp</div>
+              <div className="text-sky-200/80 text-[10.5px]">{t('spent_exp')}</div>
               <div className="font-extrabold tabular-nums">{formatINR(monthSummary.purchaseSpend + monthSummary.operatingExpenses)}</div>
             </div>
             <div>
-              <div className="text-sky-200/80 text-[10.5px]">Month Profit</div>
+              <div className="text-sky-200/80 text-[10.5px]">{t('month_profit')}</div>
               <div className="font-extrabold text-emerald-300 tabular-nums">{formatINR(monthSummary.netProfit)}</div>
             </div>
           </div>
@@ -195,10 +199,10 @@ export const DashboardView: React.FC = () => {
       {/* 4 Big Quick Actions */}
       <div className="grid grid-cols-4 gap-2">
         {[
-          { label: 'New Sale', icon: ShoppingBag, module: 'sales' as const, cls: 'bg-[#0E9F6E] text-white' },
-          { label: 'Add Buy', icon: ShoppingCart, module: 'purchases' as const, cls: 'bg-[#0F2A4A] text-white' },
-          { label: 'Product', icon: Package, module: 'products' as const, cls: 'bg-sky-700 text-white' },
-          { label: 'Expense', icon: ReceiptIndianRupee, module: 'expenses' as const, cls: 'bg-amber-600 text-white' },
+          { label: t('qa_new_sale'), icon: ShoppingBag, module: 'sales' as const, cls: 'bg-[#0E9F6E] text-white' },
+          { label: t('qa_add_buy'), icon: ShoppingCart, module: 'purchases' as const, cls: 'bg-[#0F2A4A] text-white' },
+          { label: t('qa_product'), icon: Package, module: 'products' as const, cls: 'bg-sky-700 text-white' },
+          { label: t('qa_expense'), icon: ReceiptIndianRupee, module: 'expenses' as const, cls: 'bg-amber-600 text-white' },
         ].map((qa) => {
           const Icon = qa.icon;
           return (
@@ -228,21 +232,37 @@ export const DashboardView: React.FC = () => {
             <Calculator className="w-5 h-5" />
           </div>
           <div className="text-left">
-            <div className="text-xs font-extrabold text-slate-900">Quantity Calculator</div>
+            <div className="text-xs font-extrabold text-slate-900">{t('qty_calc')}</div>
             <div className="text-[11px] text-slate-500">Box → Pcs · Qty × Rate · ₹ → Qty</div>
           </div>
         </div>
         <ArrowRight className="w-4 h-4 text-slate-400" />
       </button>
 
-      {/* Daily Cash Summary ("Day Close") */}
+      {/* Daily Cash Summary ("Day Close") + Nightly WhatsApp Summary */}
       {canSeeFinancials && (
-        <div className="card-surface p-3.5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold text-slate-900">Today&apos;s Cash Summary</span>
-            <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
-              Cash in Hand: {formatINR(dayClose.cashInHand)}
-            </span>
+        <div className="card-surface p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-slate-900">{t('day_summary')}</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
+                {t('cash_in_hand')}: {formatINR(dayClose.cashInHand)}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const todayStr = formatDateDDMMYYYY(getDateRangeFromPreset('today').startDate);
+                  const lowCount = invSummary.lowStockProducts.length + invSummary.outOfStockProducts.length;
+                  const msg = `*${state.businessProfile.shopName} — Day Summary (${todayStr})*\nSales: ${formatINR(todaySummary.salesRevenue)} (${todaySummary.saleCount} bills)\nProfit: ${formatINR(todaySummary.netProfit)}\nCash In: ${formatINR(dayClose.cashIn)} | UPI In: ${formatINR(dayClose.upiIn)}\nCredit Given: ${formatINR(dayClose.creditGiven)}\nCash Expenses: ${formatINR(dayClose.cashExp)}\n*Cash in Hand: ${formatINR(dayClose.cashInHand)}*\nTo Collect (Total): ${formatINR(customerDues)}\nLow/Out Stock: ${lowCount} item(s)`;
+                  openWhatsAppMessage(state.businessProfile.mobile, msg);
+                  showToast('Opening WhatsApp summary...', 'info');
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[10.5px] font-bold hover:bg-emerald-100 cursor-pointer"
+                title="Send nightly summary on WhatsApp"
+              >
+                <MessageCircle className="w-3 h-3" /> {t('share_summary')}
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-4 gap-2 text-center text-[10.5px]">
             <div className="rounded-xl bg-slate-50 py-1.5 px-1">

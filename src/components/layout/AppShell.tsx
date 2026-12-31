@@ -23,6 +23,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import type { ModuleKey } from '../../types/models';
 import { SwitchShopModal } from '../SwitchShopModal';
+import { useI18n } from '../../utils/i18n';
 
 const PAGE_TITLES: Record<ModuleKey, string> = {
   dashboard: 'Home',
@@ -78,6 +79,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     unreadNotificationCount,
   } = useApp();
   const [showShopSwitcher, setShowShopSwitcher] = useState(false);
+  const { t } = useI18n();
+  const navLabel = (id: ModuleKey, fallback: string) =>
+    id === 'dashboard'
+      ? t('nav_home')
+      : id === 'purchases'
+        ? t('nav_buy')
+        : id === 'products'
+          ? t('nav_stock')
+          : id === 'sales'
+            ? t('nav_sell')
+            : id === 'more'
+              ? t('nav_more')
+              : fallback;
 
   const isMoreActive = [
     'more',
@@ -222,7 +236,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   {active && <span className="absolute top-0 w-8 h-1 rounded-b-full bg-[#0F2A4A]" />}
                   <Icon className={`w-5 h-5 ${active ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />
                   <span className={`text-[10.5px] leading-none ${active ? 'font-bold' : 'font-medium'}`}>
-                    {tab.label}
+                    {navLabel(tab.id, tab.label)}
                   </span>
                 </button>
               );

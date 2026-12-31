@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { DateRange, PaymentMethod, Sale } from '../types/models';
+import { QRCodeSVG } from 'qrcode.react';
 import { exportInvoicePDF } from '../utils/export';
 import { openWhatsAppMessage } from '../utils/whatsapp';
 import {
@@ -571,6 +572,23 @@ export const SalesView: React.FC = () => {
                     </div>
                   )}
                 </div>
+
+                {/* Live Scannable UPI QR Code for exact payable amount */}
+                {state.businessProfile.upiId && (viewingInvoice.pendingAmount > 0 || viewingInvoice.finalTotal > 0) && (() => {
+                  const payAmount = viewingInvoice.pendingAmount > 0 ? viewingInvoice.pendingAmount : viewingInvoice.finalTotal;
+                  const upiUri = `upi://pay?pa=${encodeURIComponent(state.businessProfile.upiId.trim())}&pn=${encodeURIComponent(state.businessProfile.shopName)}&am=${payAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Bill ${viewingInvoice.id}`)}`;
+                  return (
+                    <div className="pt-3 border-t border-slate-100 flex flex-col items-center gap-1.5 text-center">
+                      <div className="p-2 bg-white rounded-xl border border-slate-200 shadow-sm">
+                        <QRCodeSVG value={upiUri} size={120} level="M" />
+                      </div>
+                      <div className="text-[11px] font-bold text-[#0F2A4A]">
+                        Scan to pay {formatINR(payAmount, true)} (GPay / PhonePe / Paytm)
+                      </div>
+                      <div className="text-[10px] text-slate-400">{state.businessProfile.upiId}</div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { I18nProvider } from './utils/i18n';
 import { SplashScreen } from './components/auth/SplashScreen';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { AppShell } from './components/layout/AppShell';
@@ -92,9 +93,11 @@ const AppRouter: React.FC = () => {
 
 export function App() {
   return (
-    <AppProvider>
-      <AppRouter />
-    </AppProvider>
+    <I18nProvider>
+      <AppProvider>
+        <AppRouter />
+      </AppProvider>
+    </I18nProvider>
   );
 }
 
