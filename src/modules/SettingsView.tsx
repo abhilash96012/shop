@@ -4,6 +4,7 @@ import {
   Download,
   FileSpreadsheet,
   KeyRound,
+  Lock,
   Plus,
   Store,
   Trash2,
@@ -11,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { CloudSyncPanel } from '../components/CloudSyncPanel';
+import { hashPasswordSync } from '../utils/auth';
 import { LANGUAGE_OPTIONS, useI18n, type AppLanguage } from '../utils/i18n';
 import { useApp } from '../context/AppContext';
 import { DEFAULT_EMPLOYEE_PERMISSIONS } from '../data/seedData';
@@ -50,6 +52,10 @@ export const SettingsView: React.FC = () => {
   const [oldPwd, setOldPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [pwdError, setPwdError] = useState<string | null>(null);
+  const [showPinForm, setShowPinForm] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
 
   const [showAddEmp, setShowAddEmp] = useState(false);
   const [empName, setEmpName] = useState('');
@@ -224,6 +230,129 @@ export const SettingsView: React.FC = () => {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="card-surface p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <Lock className="w-4 h-4 text-[#0F2A4A]" /> App Lock (4-Digit PIN)
+              </h3>
+              <Badge tone={state.settings.appPinHash ? 'green' : 'slate'}>
+                {state.settings.appPinHash ? 'ON' : 'OFF'}
+              </Badge>
+            </div>
+            <p className="text-xs text-slate-500">
+              Ask for a 4-digit PIN whenever the app opens on this phone.
+            </p>
+            {pinError && <ErrorBanner message={pinError} onDismiss={() => setPinError(null)} />}
+
+            {!showPinForm ? (
+              <div className="flex flex-wrap gap-2">
+                {state.settings.appPinHash ? (
+                  <>
+                    <Button
+                      size="sm"
+                      onClick={() => window.dispatchEvent(new Event('smart-shop-lock'))}
+                    >
+                      <Lock className="w-3.5 h-3.5" /> Lock Now
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setPinError(null);
+                        setPinInput('');
+                        setPinConfirm('');
+                        setShowPinForm(true);
+                      }}
+                    >
+                      Change PIN
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => {
+                        updateSettings({ appPinHash: undefined });
+                        showToast('App Lock turned off.', 'info');
+                      }}
+                    >
+                      Turn Off
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setPinError(null);
+                      setPinInput('');
+                      setPinConfirm('');
+                      setShowPinForm(true);
+                    }}
+                  >
+                    <Lock className="w-3.5 h-3.5" /> Set 4-Digit PIN
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5 pt-1">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <InputField
+                    label="4-Digit PIN"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="••••"
+                    value={pinInput}
+                    onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  />
+                  <InputField
+                    label="Confirm PIN"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="••••"
+                    value={pinConfirm}
+                    onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setShowPinForm(false);
+                      setPinError(null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="success"
+                    onClick={() => {
+                      setPinError(null);
+                      if (pinInput.length !== 4) {
+                        setPinError('Enter exactly 4 digits.');
+                        return;
+                      }
+                      if (pinInput !== pinConfirm) {
+                        setPinError('PINs do not match.');
+                        return;
+                      }
+                      window.dispatchEvent(new Event('smart-shop-unlock'));
+                      updateSettings({ appPinHash: hashPasswordSync(pinInput) });
+                      setShowPinForm(false);
+                      setPinInput('');
+                      setPinConfirm('');
+                      showToast('4-digit PIN lock saved!', 'success');
+                    }}
+                  >
+                    Save PIN
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="card-surface p-4 space-y-3">

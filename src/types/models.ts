@@ -310,6 +310,7 @@ export interface AppSettings {
   autoSyncOnReconnect: boolean;
   lastSyncedAt?: string;
   showDemoBanner: boolean;
+  appPinHash?: string; // Optional 4-digit PIN hash for App Lock
 }
 
 export type ModuleKey =
