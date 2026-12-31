@@ -50,7 +50,7 @@ interface SaleDraftItem {
 }
 
 export const SalesView: React.FC = () => {
-  const { state, hasPermission, createSale, cancelOrReturnSale, repeatOrderDraft, clearRepeatOrderDraft, showToast } = useApp();
+  const { state, hasPermission, createSale, cancelOrReturnSale, recordPayment, repeatOrderDraft, clearRepeatOrderDraft, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [dateRange, setDateRange] = useState<DateRange>(() => getDateRangeFromPreset('all'));
@@ -140,9 +140,8 @@ export const SalesView: React.FC = () => {
     }));
     setLines(draftLines);
     setBillDiscount(0);
-    setPaymentMethod('Cash');
-    const total = roundCurrency(draftLines.reduce((a, l) => a + l.quantity * l.sellingPrice, 0));
-    setAmountReceived(total);
+    setPaymentMethod('Credit');
+    setAmountReceived(0);
     setNotes('');
     setShowForm(true);
     clearRepeatOrderDraft();
@@ -162,8 +161,8 @@ export const SalesView: React.FC = () => {
         : []
     );
     setBillDiscount(0);
-    setPaymentMethod('Cash');
-    setAmountReceived(firstProd ? firstProd.sellingPrice : 0);
+    setPaymentMethod('Credit');
+    setAmountReceived(0);
     setNotes('');
     setShowForm(true);
   };
@@ -432,12 +431,12 @@ export const SalesView: React.FC = () => {
 
           {/* 3 Big Payment Pills */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-800 block">How did they pay?</label>
+            <label className="text-xs font-bold text-slate-800 block">Payment Status</label>
             <div className="grid grid-cols-3 gap-2">
               {([
-                { id: 'Cash', label: 'Cash' },
-                { id: 'UPI', label: 'UPI' },
-                { id: 'Credit', label: 'Credit / Due' },
+                { id: 'Credit', label: 'Unpaid / Due' },
+                { id: 'Cash', label: 'Paid (Cash)' },
+                { id: 'UPI', label: 'Paid (UPI)' },
               ] as const).map((pm) => (
                 <button
                   key={pm.id}
@@ -573,9 +572,9 @@ export const SalesView: React.FC = () => {
                   )}
                 </div>
 
-                {/* Live Scannable UPI QR Code for exact payable amount */}
-                {state.businessProfile.upiId && (viewingInvoice.pendingAmount > 0 || viewingInvoice.finalTotal > 0) && (() => {
-                  const payAmount = viewingInvoice.pendingAmount > 0 ? viewingInvoice.pendingAmount : viewingInvoice.finalTotal;
+                {/* Live Scannable UPI QR Code — only shown when bill has an unpaid balance! */}
+                {state.businessProfile.upiId && viewingInvoice.status === 'Completed' && viewingInvoice.pendingAmount > 0 && (() => {
+                  const payAmount = viewingInvoice.pendingAmount;
                   const upiUri = `upi://pay?pa=${encodeURIComponent(state.businessProfile.upiId.trim())}&pn=${encodeURIComponent(state.businessProfile.shopName)}&am=${payAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Bill ${viewingInvoice.id}`)}`;
                   return (
                     <div className="pt-3 border-t border-slate-100 flex flex-col items-center gap-1.5 text-center">
@@ -591,6 +590,60 @@ export const SalesView: React.FC = () => {
                 })()}
               </div>
             </div>
+
+            {/* 1-Tap Mark Paid after customer pays cash or scans UPI QR */}
+            {viewingInvoice.status === 'Completed' && viewingInvoice.pendingAmount > 0 && (
+              <div className="grid grid-cols-2 gap-2 no-print">
+                <Button
+                  variant="success"
+                  size="sm"
+                  onClick={() => {
+                    const res = recordPayment({
+                      direction: 'customer',
+                      referenceId: viewingInvoice.id,
+                      amount: viewingInvoice.pendingAmount,
+                      paymentDate: toISODate(),
+                      paymentMethod: 'Cash',
+                      notes: 'Marked paid in cash',
+                    });
+                    if (res.ok) {
+                      setViewingInvoice({
+                        ...viewingInvoice,
+                        amountReceived: viewingInvoice.finalTotal,
+                        pendingAmount: 0,
+                        paymentStatus: 'Paid',
+                      });
+                    }
+                  }}
+                >
+                  Mark Paid (Cash)
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    const res = recordPayment({
+                      direction: 'customer',
+                      referenceId: viewingInvoice.id,
+                      amount: viewingInvoice.pendingAmount,
+                      paymentDate: toISODate(),
+                      paymentMethod: 'UPI',
+                      notes: 'Marked paid via UPI',
+                    });
+                    if (res.ok) {
+                      setViewingInvoice({
+                        ...viewingInvoice,
+                        amountReceived: viewingInvoice.finalTotal,
+                        pendingAmount: 0,
+                        paymentStatus: 'Paid',
+                      });
+                    }
+                  }}
+                >
+                  Mark Paid (UPI)
+                </Button>
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-2 no-print">
               <Button

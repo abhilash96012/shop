@@ -49,6 +49,7 @@ export const PurchasesView: React.FC = () => {
     createPurchase,
     confirmPendingPurchase,
     cancelOrReturnPurchase,
+    recordPayment,
   } = useApp();
 
   const [search, setSearch] = useState('');
@@ -120,8 +121,8 @@ export const PurchasesView: React.FC = () => {
     setLines(firstProd ? [{ productId: firstProd.id, quantity: 10, unitPrice: firstProd.purchasePrice }] : []);
     setDeliveryCharges(0);
     setDiscount(0);
-    setPaymentMethod('Cash');
-    setAmountPaid(firstProd ? roundCurrency(10 * firstProd.purchasePrice) : 0);
+    setPaymentMethod('Credit');
+    setAmountPaid(0);
     setInvoiceFileName('');
     setInvoiceDataUrl('');
     setNotes('');
@@ -342,9 +343,9 @@ export const PurchasesView: React.FC = () => {
 
           <div className="grid grid-cols-3 gap-2">
             {([
-              { id: 'Cash', label: 'Cash' },
-              { id: 'UPI', label: 'UPI' },
-              { id: 'Credit', label: 'Credit / Due' },
+              { id: 'Credit', label: 'Unpaid / Due' },
+              { id: 'Cash', label: 'Paid (Cash)' },
+              { id: 'UPI', label: 'Paid (UPI)' },
             ] as const).map((pm) => (
               <button
                 key={pm.id}
@@ -467,6 +468,59 @@ export const PurchasesView: React.FC = () => {
                 <div className="flex justify-between text-red-600 font-bold"><span>To Pay</span><span>{formatINR(viewing.pendingAmount)}</span></div>
               )}
             </div>
+
+            {viewing.status === 'Confirmed' && viewing.pendingAmount > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="success"
+                  size="sm"
+                  onClick={() => {
+                    const res = recordPayment({
+                      direction: 'supplier',
+                      referenceId: viewing.id,
+                      amount: viewing.pendingAmount,
+                      paymentDate: toISODate(),
+                      paymentMethod: 'Cash',
+                      notes: 'Marked paid in cash',
+                    });
+                    if (res.ok) {
+                      setViewing({
+                        ...viewing,
+                        amountPaid: viewing.finalCost,
+                        pendingAmount: 0,
+                        paymentStatus: 'Paid',
+                      });
+                    }
+                  }}
+                >
+                  Mark Paid (Cash)
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    const res = recordPayment({
+                      direction: 'supplier',
+                      referenceId: viewing.id,
+                      amount: viewing.pendingAmount,
+                      paymentDate: toISODate(),
+                      paymentMethod: 'UPI',
+                      notes: 'Marked paid via UPI',
+                    });
+                    if (res.ok) {
+                      setViewing({
+                        ...viewing,
+                        amountPaid: viewing.finalCost,
+                        pendingAmount: 0,
+                        paymentStatus: 'Paid',
+                      });
+                    }
+                  }}
+                >
+                  Mark Paid (UPI)
+                </Button>
+              </div>
+            )}
 
             <div className="flex gap-2">
               {viewing.status === 'Pending' && (
