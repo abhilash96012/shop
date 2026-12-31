@@ -110,6 +110,7 @@ interface AppContextValue {
   activeModule: ModuleKey;
   setActiveModule: (module: ModuleKey) => void;
   navFocusId: string | null;
+  clearNavFocus: () => void;
   navigateTo: (module: ModuleKey, focusId?: string) => void;
   repeatOrderDraft: RepeatOrderDraft | null;
   startRepeatOrder: (draft: RepeatOrderDraft) => void;
@@ -493,6 +494,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveModule(module);
     setNavFocusId(focusId || null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const clearNavFocus = useCallback(() => {
+    setNavFocusId(null);
   }, []);
 
   const startRepeatOrder = useCallback((draft: RepeatOrderDraft) => {
@@ -1938,6 +1943,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     activeModule,
     setActiveModule,
     navFocusId,
+    clearNavFocus,
     navigateTo,
     repeatOrderDraft,
     startRepeatOrder,

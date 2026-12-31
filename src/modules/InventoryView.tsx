@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownCircle,
@@ -25,7 +25,7 @@ import {
 } from '../components/ui/Primitives';
 
 export const InventoryView: React.FC = () => {
-  const { state, hasPermission, adjustStock } = useApp();
+  const { state, hasPermission, adjustStock, navFocusId, clearNavFocus } = useApp();
   const [tab, setTab] = useState<'levels' | 'movements' | 'alerts'>('levels');
   const [search, setSearch] = useState('');
   const [showAdjust, setShowAdjust] = useState(false);
@@ -36,6 +36,24 @@ export const InventoryView: React.FC = () => {
   const [date, setDate] = useState(toISODate());
   const [reason, setReason] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Deep-link directly from stock alert notification to exact product
+  useEffect(() => {
+    if (!navFocusId) return;
+    const prod = state.products.find((p) => p.id === navFocusId);
+    if (prod) {
+      setTab('alerts');
+      setSearch(prod.name);
+      setProductId(prod.id);
+      setMovementType('STOCK_IN');
+      setQuantity(0);
+      setDate(toISODate());
+      setReason('Restock low-stock item');
+      setFormError(null);
+      setShowAdjust(true);
+      clearNavFocus();
+    }
+  }, [navFocusId, state.products, clearNavFocus]);
 
   if (!hasPermission('canManageInventory')) {
     return <AccessDeniedView moduleName="Inventory" />;

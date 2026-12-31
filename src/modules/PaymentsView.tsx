@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -35,7 +35,7 @@ interface PayModalTarget {
 }
 
 export const PaymentsView: React.FC = () => {
-  const { state, hasPermission, recordPayment, showToast } = useApp();
+  const { state, hasPermission, recordPayment, showToast, navFocusId, clearNavFocus } = useApp();
   const [tab, setTab] = useState<'customers' | 'suppliers' | 'history'>('customers');
   const [search, setSearch] = useState('');
   const [onlyOverdue, setOnlyOverdue] = useState(false);
@@ -46,6 +46,47 @@ export const PaymentsView: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Deep-link directly from notification tap to exact receivable/payable bill
+  useEffect(() => {
+    if (!navFocusId) return;
+    const sale = getActiveSales(state.sales).find((s) => s.id === navFocusId && s.pendingAmount > 0);
+    if (sale) {
+      setTab('customers');
+      setOnlyOverdue(false);
+      setSearch(sale.id);
+      setPayTarget({
+        direction: 'customer',
+        referenceId: sale.id,
+        partyName: sale.customerName,
+        pendingAmount: sale.pendingAmount,
+      });
+      setAmount(sale.pendingAmount);
+      setPaymentDate(toISODate());
+      setPaymentMethod('UPI');
+      setNotes('');
+      setFormError(null);
+      clearNavFocus();
+      return;
+    }
+    const purchase = getActivePurchases(state.purchases).find((p) => p.id === navFocusId && p.pendingAmount > 0);
+    if (purchase) {
+      setTab('suppliers');
+      setSearch(purchase.id);
+      setPayTarget({
+        direction: 'supplier',
+        referenceId: purchase.id,
+        partyName: purchase.supplierName,
+        pendingAmount: purchase.pendingAmount,
+      });
+      setAmount(purchase.pendingAmount);
+      setPaymentDate(toISODate());
+      setPaymentMethod('UPI');
+      setNotes('');
+      setFormError(null);
+      clearNavFocus();
+    }
+  }, [navFocusId, state.sales, state.purchases, clearNavFocus]);
 
   if (!hasPermission('canManagePayments')) {
     return <AccessDeniedView moduleName="Payments" />;
