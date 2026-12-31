@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronUp,
   Plus,
+  Repeat,
   RotateCcw,
   ShoppingCart,
   Trash2,
@@ -152,6 +153,43 @@ export const PurchasesView: React.FC = () => {
     setInvoiceDataUrl('');
     setNotes('');
     setShowForm(true);
+  };
+
+  /** Copy any previous purchase into the Add Purchase form so user can edit & re-order */
+  const openRepeatPurchase = (p: Purchase) => {
+    setFormError(null);
+    setShowExtras(p.deliveryCharges > 0 || p.discount > 0);
+    setSource(p.source);
+    setSupplierId(p.supplierId);
+    setPurchaseDate(toISODate());
+    const validLines: LineDraft[] = p.items
+      .filter((it) => state.products.some((prod) => prod.id === it.productId))
+      .map((it) => {
+        const prod = state.products.find((x) => x.id === it.productId);
+        return {
+          productId: it.productId,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          pcsPerBox: prod?.pcsPerBox,
+        };
+      });
+    const skipped = p.items.length - validLines.length;
+    setLines(validLines);
+    setDeliveryCharges(p.deliveryCharges || 0);
+    setDiscount(p.discount || 0);
+    setPaymentMethod('Credit');
+    setAmountPaid(0);
+    setInvoiceFileName('');
+    setInvoiceDataUrl('');
+    setNotes(p.notes || '');
+    setViewing(null);
+    setShowForm(true);
+    showToast(
+      skipped > 0
+        ? `Copied from ${p.id} (${skipped} deleted item skipped) — edit & save.`
+        : `Copied from ${p.id} — edit quantities/prices and save.`,
+      'info'
+    );
   };
 
   const addLine = () => {
@@ -754,6 +792,15 @@ export const PurchasesView: React.FC = () => {
                 </Button>
               </div>
             )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              fullWidth
+              onClick={() => openRepeatPurchase(viewing)}
+            >
+              <Repeat className="w-3.5 h-3.5" /> Order Again (Edit & Save)
+            </Button>
 
             <div className="flex gap-2">
               {viewing.status === 'Pending' && (
