@@ -482,6 +482,18 @@ export const CustomersView: React.FC = () => {
               <Button variant="outline" size="sm" onClick={handleShareReminder} title="Send on WhatsApp">
                 <MessageCircle className="w-3.5 h-3.5 text-emerald-700" /> WhatsApp
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const msg = `Hello ${viewing.name}, we are taking orders today from *${state.businessProfile.shopName}*. Please reply with what items you need${state.businessProfile.mobile ? ` or call us at ${state.businessProfile.mobile}` : ''}.`;
+                  openWhatsAppMessage(viewing.mobile, msg);
+                  showToast('Opening WhatsApp...', 'info');
+                }}
+                title="Ask customer what items they need"
+              >
+                Ask Order
+              </Button>
               <Button variant="outline" size="sm" onClick={handleExportStatement}>
                 <Download className="w-3.5 h-3.5" /> PDF
               </Button>

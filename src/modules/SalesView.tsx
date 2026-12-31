@@ -15,6 +15,7 @@ import {
 import { useApp } from '../context/AppContext';
 import type { DateRange, PaymentMethod, Sale } from '../types/models';
 import { QRCodeSVG } from 'qrcode.react';
+import { OrdersPanel } from '../components/OrdersPanel';
 import { SoldItemsBreakdown } from '../components/SoldItemsBreakdown';
 import { exportInvoicePDF } from '../utils/export';
 import { openWhatsAppMessage } from '../utils/whatsapp';
@@ -291,8 +292,8 @@ export const SalesView: React.FC = () => {
         </div>
       </div>
 
-      {/* Simple 3-Number Summary (hidden on Items Sold view which has its own qty summary) */}
-      {statusFilter !== 'ITEMS' && (
+      {/* Simple 3-Number Summary (hidden on Items Sold & Orders tabs) */}
+      {statusFilter !== 'ITEMS' && statusFilter !== 'ORDERS' && (
         <div className="grid grid-cols-3 gap-2.5">
           <div className="card-surface p-3">
             <div className="text-[11px] font-semibold text-slate-500">Sold</div>
@@ -311,12 +312,19 @@ export const SalesView: React.FC = () => {
 
       {/* Search + Simple Pills */}
       <div className="space-y-2">
-        <SearchBar value={search} onChange={setSearch} placeholder="Search shop, item or bill no..." />
+        <SearchBar value={search} onChange={setSearch} placeholder="Search shop, item or bill/order no..." />
         <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
           {[
             { id: 'ALL', label: 'All Bills' },
             { id: 'PAID', label: 'Paid' },
             { id: 'DUE', label: 'Has Due' },
+            {
+              id: 'ORDERS',
+              label: (() => {
+                const open = (state.customerOrders || []).filter((o) => o.status === 'Pending' || o.status === 'Confirmed').length;
+                return open > 0 ? `Orders (${open})` : 'Orders';
+              })(),
+            },
             { id: 'ITEMS', label: 'Items Sold' },
           ].map((t) => (
             <button
@@ -330,11 +338,13 @@ export const SalesView: React.FC = () => {
             </button>
           ))}
         </div>
-        <DateFilterBar range={dateRange} onChange={setDateRange} />
+        {statusFilter !== 'ORDERS' && <DateFilterBar range={dateRange} onChange={setDateRange} />}
       </div>
 
-      {/* Items Sold Breakdown OR Sales List */}
-      {statusFilter === 'ITEMS' ? (
+      {/* Orders Panel OR Items Sold Breakdown OR Sales List */}
+      {statusFilter === 'ORDERS' ? (
+        <OrdersPanel search={search} />
+      ) : statusFilter === 'ITEMS' ? (
         <SoldItemsBreakdown
           sales={state.sales}
           products={state.products}

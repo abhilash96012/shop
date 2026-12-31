@@ -5,6 +5,8 @@ import type {
   Area,
   BusinessProfile,
   Customer,
+  CustomerOrder,
+  CustomerOrderStatus,
   Expense,
   ModuleKey,
   NotificationItem,
@@ -183,6 +185,18 @@ interface AppContextValue {
   restoreDeletedBill: (saleId: string) => ActionResult;
   permanentlyDeleteBill: (saleId: string) => ActionResult;
   emptyTrashBin: () => void;
+
+  // Customer Orders (Bookings before billing)
+  saveCustomerOrder: (input: {
+    id?: string;
+    customerId: string;
+    orderDate: string;
+    items: { productId: string; quantity: number; sellingPrice: number }[];
+    notes?: string;
+  }) => ActionResult;
+  updateCustomerOrderStatus: (id: string, status: CustomerOrderStatus) => ActionResult;
+  convertOrderToSale: (id: string) => ActionResult;
+  deleteCustomerOrder: (id: string) => ActionResult;
 
   // Customers & Areas & Suppliers
   saveCustomer: (input: Omit<Customer, 'id' | 'syncStatus' | 'updatedAt'> & { id?: string }) => ActionResult;
@@ -1704,6 +1718,148 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Deleted bills bin emptied.', 'info');
   }, [showToast]);
 
+  // --- CUSTOMER ORDERS (BOOKINGS) ---
+  const saveCustomerOrder = useCallback(
+    (input: {
+      id?: string;
+      customerId: string;
+      orderDate: string;
+      items: { productId: string; quantity: number; sellingPrice: number }[];
+      notes?: string;
+    }): ActionResult => {
+      const customer = state.customers.find((c) => c.id === input.customerId);
+      if (!customer) return { ok: false, error: 'Please select a shop / customer.' };
+      const validLines = input.items.filter((it) => it.productId && it.quantity > 0);
+      if (validLines.length === 0) return { ok: false, error: 'Please add at least one item.' };
+
+      const area = state.areas.find((a) => a.id === customer.areaId);
+      const orderItems = validLines.map((it) => {
+        const prod = state.products.find((p) => p.id === it.productId);
+        const qty = roundCurrency(it.quantity);
+        const price = roundCurrency(Math.max(0, it.sellingPrice));
+        return {
+          productId: it.productId,
+          productName: prod?.name || 'Item',
+          quantity: qty,
+          unit: prod?.unit || 'pcs',
+          sellingPrice: price,
+          lineTotal: roundCurrency(qty * price),
+        };
+      });
+      const totalAmount = roundCurrency(orderItems.reduce((a, i) => a + i.lineTotal, 0));
+      const now = new Date().toISOString();
+
+      if (input.id) {
+        setState((prev) => ({
+          ...prev,
+          customerOrders: (prev.customerOrders || []).map((o) =>
+            o.id === input.id
+              ? {
+                  ...o,
+                  customerId: customer.id,
+                  customerName: customer.name,
+                  customerMobile: customer.mobile,
+                  areaName: area?.name || customer.city || '',
+                  orderDate: input.orderDate,
+                  items: orderItems,
+                  totalAmount,
+                  notes: input.notes?.trim() || '',
+                  updatedAt: now,
+                }
+              : o
+          ),
+        }));
+        showToast(`Order ${input.id} updated.`, 'success');
+        return { ok: true, id: input.id };
+      }
+
+      const existingIds = (state.customerOrders || []).map((o) => o.id);
+      const orderId = generateDocId('ORD', existingIds);
+      const newOrder: CustomerOrder = {
+        id: orderId,
+        customerId: customer.id,
+        customerName: customer.name,
+        customerMobile: customer.mobile,
+        areaName: area?.name || customer.city || '',
+        orderDate: input.orderDate || toISODate(),
+        items: orderItems,
+        totalAmount,
+        status: 'Pending',
+        notes: input.notes?.trim() || '',
+        createdAt: now,
+        updatedAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        customerOrders: [newOrder, ...(prev.customerOrders || [])],
+      }));
+      showToast(`Order ${orderId} saved!`, 'success');
+      return { ok: true, id: orderId };
+    },
+    [state.customers, state.areas, state.products, state.customerOrders, showToast]
+  );
+
+  const updateCustomerOrderStatus = useCallback(
+    (id: string, status: CustomerOrderStatus): ActionResult => {
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        customerOrders: (prev.customerOrders || []).map((o) =>
+          o.id === id ? { ...o, status, updatedAt: now } : o
+        ),
+      }));
+      showToast(`Order ${id} marked ${status}.`, 'info');
+      return { ok: true };
+    },
+    [showToast]
+  );
+
+  const convertOrderToSale = useCallback(
+    (id: string): ActionResult => {
+      const order = (state.customerOrders || []).find((o) => o.id === id);
+      if (!order) return { ok: false, error: 'Order not found.' };
+      if (order.status === 'Billed') return { ok: false, error: 'Order is already billed.' };
+
+      const res = createSale({
+        customerId: order.customerId,
+        saleDate: toISODate(),
+        items: order.items.map((it) => ({
+          productId: it.productId,
+          quantity: it.quantity,
+          sellingPrice: it.sellingPrice,
+          discount: 0,
+        })),
+        billDiscount: 0,
+        paymentMethod: 'Credit',
+        amountReceived: 0,
+        notes: order.notes ? `${order.notes} (from ${order.id})` : `From ${order.id}`,
+      });
+      if (!res.ok) return res;
+
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        customerOrders: (prev.customerOrders || []).map((o) =>
+          o.id === id ? { ...o, status: 'Billed', linkedSaleId: res.id, updatedAt: now } : o
+        ),
+      }));
+      return { ok: true, id: res.id };
+    },
+    [state.customerOrders, createSale]
+  );
+
+  const deleteCustomerOrder = useCallback(
+    (id: string): ActionResult => {
+      setState((prev) => ({
+        ...prev,
+        customerOrders: (prev.customerOrders || []).filter((o) => o.id !== id),
+      }));
+      showToast(`Order ${id} removed.`, 'info');
+      return { ok: true };
+    },
+    [showToast]
+  );
+
   // --- CUSTOMERS ---
   const saveCustomer = useCallback(
     (input: Omit<Customer, 'id' | 'syncStatus' | 'updatedAt'> & { id?: string }): ActionResult => {
@@ -2276,6 +2432,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     restoreDeletedBill,
     permanentlyDeleteBill,
     emptyTrashBin,
+    saveCustomerOrder,
+    updateCustomerOrderStatus,
+    convertOrderToSale,
+    deleteCustomerOrder,
     saveCustomer,
     deleteCustomer,
     saveArea,

@@ -358,6 +358,33 @@ export interface DeletedProductRecord {
   linkedMovements: StockMovement[];
 }
 
+export type CustomerOrderStatus = 'Pending' | 'Confirmed' | 'Billed' | 'Cancelled';
+
+export interface CustomerOrderItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unit: string;
+  sellingPrice: number;
+  lineTotal: number;
+}
+
+export interface CustomerOrder {
+  id: string;
+  customerId: string;
+  customerName: string;
+  customerMobile: string;
+  areaName: string;
+  orderDate: string; // YYYY-MM-DD
+  items: CustomerOrderItem[];
+  totalAmount: number;
+  status: CustomerOrderStatus;
+  notes?: string;
+  linkedSaleId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppDataState {
   version: number;
   isDemoSeeded: boolean;
@@ -373,6 +400,7 @@ export interface AppDataState {
   deletedPurchases?: DeletedPurchaseRecord[];
   sales: Sale[];
   deletedBills?: DeletedBillRecord[];
+  customerOrders?: CustomerOrder[];
   stockMovements: StockMovement[];
   payments: PaymentRecord[];
   expenses: Expense[];
