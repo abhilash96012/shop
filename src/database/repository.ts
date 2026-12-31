@@ -3,7 +3,7 @@ import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from '@cap
 import type { AppDataState } from '../types/models';
 import { SQLITE_DATABASE_NAME, SQLITE_SCHEMA_SQL } from './schema';
 
-const LOCAL_STORAGE_KEY = 'smart_shop_manager_state_v1';
+const LOCAL_STORAGE_KEY = 'smart_shop_manager_state_v2';
 
 export type StorageEngine = 'capacitor_sqlite' | 'web_local_storage';
 

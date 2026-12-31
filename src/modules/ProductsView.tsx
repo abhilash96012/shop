@@ -335,11 +335,11 @@ export const ProductsView: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {formError && <ErrorBanner message={formError} onDismiss={() => setFormError(null)} />}
 
-          <InputField label="Product Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Milton Thermosteel Bottle (1L)" />
+          <InputField label="Product Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g., Dairy Milk ₹20, Parle-G, Comfort" />
 
           <div className="grid grid-cols-2 gap-3">
-            <InputField label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="e.g., Milton" />
-            <InputField label="SKU / Code" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="e.g., KIT-201" />
+            <InputField label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="e.g., Cadbury, Parle" />
+            <InputField label="SKU / Code" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Optional" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
