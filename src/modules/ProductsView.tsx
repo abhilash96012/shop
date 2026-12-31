@@ -61,6 +61,8 @@ export const ProductsView: React.FC = () => {
   const [showPriceList, setShowPriceList] = useState(false);
   const [priceListInStockOnly, setPriceListInStockOnly] = useState(false);
   const [priceListSearch, setPriceListSearch] = useState('');
+  const [showCustomCat, setShowCustomCat] = useState(false);
+  const [customCatName, setCustomCatName] = useState('');
   const [showMoreFields, setShowMoreFields] = useState(false);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -89,6 +91,25 @@ export const ProductsView: React.FC = () => {
   const [purchaseSource, setPurchaseSource] = useState<PurchaseSource>('Amazon');
   const [imageUrl, setImageUrl] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+
+  const allCategories = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const c of [
+      ...PRODUCT_CATEGORIES,
+      ...state.products.map((p) => p.category),
+      ...(category ? [category] : []),
+    ]) {
+      const clean = (c || '').trim();
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push(clean);
+      }
+    }
+    return list;
+  }, [state.products, category]);
 
   if (!hasPermission('canManageProducts')) {
     return <AccessDeniedView moduleName="Products" />;
@@ -378,7 +399,7 @@ export const ProductsView: React.FC = () => {
               className="h-11 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold"
             >
               <option value="ALL">All Categories</option>
-              {PRODUCT_CATEGORIES.map((c) => (
+              {allCategories.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
@@ -486,9 +507,52 @@ export const ProductsView: React.FC = () => {
 
           <InputField label="Product Name *" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter product name" />
 
-          <SelectField label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {PRODUCT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-          </SelectField>
+          <div className="space-y-2">
+            <div className="flex items-end gap-2">
+              <div className="flex-1 min-w-0">
+                <SelectField label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
+                  {allCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                </SelectField>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11 shrink-0"
+                onClick={() => {
+                  setCustomCatName('');
+                  setShowCustomCat((v) => !v);
+                }}
+              >
+                <Plus className="w-3.5 h-3.5" /> New
+              </Button>
+            </div>
+            {showCustomCat && (
+              <div className="flex items-center gap-2 rounded-xl border border-[#0F2A4A]/20 bg-[#F2F6FB] p-2.5">
+                <input
+                  type="text"
+                  value={customCatName}
+                  onChange={(e) => setCustomCatName(e.target.value)}
+                  placeholder="Type category (e.g., Cold Drinks)"
+                  className="flex-1 h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="success"
+                  onClick={() => {
+                    const clean = customCatName.trim();
+                    if (!clean) return;
+                    setCategory(clean);
+                    setCustomCatName('');
+                    setShowCustomCat(false);
+                  }}
+                >
+                  Use
+                </Button>
+              </div>
+            )}
+          </div>
 
           <div className="grid grid-cols-3 gap-2.5">
             <InputField
