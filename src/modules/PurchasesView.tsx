@@ -277,6 +277,7 @@ export const PurchasesView: React.FC = () => {
               {PURCHASE_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
             </SelectField>
             <SelectField label="Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+              {state.suppliers.length === 0 && <option value="">Add supplier first</option>}
               {state.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </SelectField>
           </div>

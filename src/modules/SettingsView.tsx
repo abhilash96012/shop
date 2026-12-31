@@ -4,7 +4,6 @@ import {
   FileSpreadsheet,
   KeyRound,
   Plus,
-  RotateCcw,
   Store,
   Trash2,
   Upload,
@@ -53,7 +52,6 @@ export const SettingsView: React.FC = () => {
   const [empPwd, setEmpPwd] = useState('');
   const [empError, setEmpError] = useState<string | null>(null);
 
-  const [confirmReset, setConfirmReset] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const isOwner = currentUser?.role === 'owner' || hasPermission('canManageSettings');
@@ -166,15 +164,12 @@ export const SettingsView: React.FC = () => {
           </div>
 
           <div className="card-surface p-4 space-y-2.5">
-            <h3 className="text-sm font-bold text-slate-900">Start Fresh</h3>
+            <h3 className="text-sm font-bold text-slate-900">Clear Records</h3>
             <p className="text-xs text-slate-500">
-              {state.isDemoSeeded ? 'Currently showing sample demo records.' : 'Using your own shop records.'}
+              Removes products, bills, purchases, shops & expenses. Your login account stays safe.
             </p>
             <Button fullWidth variant="danger" onClick={() => setConfirmClear(true)}>
-              <Trash2 className="w-4 h-4" /> Clear Demo Data & Start Fresh
-            </Button>
-            <Button fullWidth variant="outline" onClick={() => setConfirmReset(true)}>
-              <RotateCcw className="w-4 h-4" /> Load Sample Data Again
+              <Trash2 className="w-4 h-4" /> Clear All Shop Records
             </Button>
           </div>
         </div>
@@ -267,14 +262,6 @@ export const SettingsView: React.FC = () => {
         </div>
       </ModalSheet>
 
-      <ConfirmDialog
-        open={confirmReset}
-        title="Load Sample Data?"
-        message="This replaces current data with sample shop records."
-        confirmLabel="Load Demo"
-        onCancel={() => setConfirmReset(false)}
-        onConfirm={() => { resetDemoData(); setConfirmReset(false); }}
-      />
       <ConfirmDialog
         open={confirmClear}
         danger

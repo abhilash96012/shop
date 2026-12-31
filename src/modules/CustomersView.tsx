@@ -625,7 +625,8 @@ export const CustomersView: React.FC = () => {
               <option value="Individual">Individual Customer</option>
             </SelectField>
           </div>
-          <SelectField label="Area *" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+          <SelectField label="Area" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+            {state.areas.length === 0 && <option value="">Local (default)</option>}
             {state.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </SelectField>
           <InputField label="Address / Landmark" value={address} onChange={(e) => setAddress(e.target.value)} />

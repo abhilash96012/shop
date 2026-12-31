@@ -24,6 +24,7 @@ import type {
   UserPermissions,
 } from '../types/models';
 import { createSeedData, DEFAULT_EMPLOYEE_PERMISSIONS, OWNER_PERMISSIONS } from '../data/seedData';
+import { hashPasswordSync, verifyPassword } from '../utils/auth';
 import { dbRepository, type StorageEngine } from '../database/repository';
 import { attemptRealSync, getNetworkStatus } from '../services/sync/syncService';
 import {
@@ -99,6 +100,13 @@ interface AppContextValue {
   dismissToast: (id: string) => void;
 
   // Auth
+  setupOwnerAccount: (input: {
+    shopName: string;
+    ownerName: string;
+    mobile: string;
+    username: string;
+    password: string;
+  }) => ActionResult;
   login: (identifier: string, password: string) => ActionResult;
   logout: () => void;
   changePassword: (userId: string, oldPassword: string, newPassword: string) => ActionResult;
@@ -295,22 +303,81 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   // --- AUTH ---
+  const setupOwnerAccount = useCallback(
+    (input: {
+      shopName: string;
+      ownerName: string;
+      mobile: string;
+      username: string;
+      password: string;
+    }): ActionResult => {
+      const shopName = input.shopName.trim();
+      const ownerName = input.ownerName.trim();
+      const mobile = input.mobile.replace(/\D/g, '');
+      const username = (input.username.trim() || mobile).toLowerCase();
+
+      if (!shopName) return { ok: false, error: 'Please enter your shop name.' };
+      if (!ownerName) return { ok: false, error: 'Please enter your name.' };
+      if (mobile.length < 10) return { ok: false, error: 'Please enter a valid 10-digit mobile number.' };
+      if (input.password.length < 4) return { ok: false, error: 'Password must be at least 4 characters.' };
+
+      const ownerId = generateUid('usr');
+      const now = new Date().toISOString();
+      const owner: UserAccount = {
+        id: ownerId,
+        name: ownerName,
+        username,
+        mobile,
+        passwordHash: hashPasswordSync(input.password),
+        role: 'owner',
+        designation: 'Owner',
+        active: true,
+        permissions: OWNER_PERMISSIONS,
+        createdAt: now,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        isDemoSeeded: false,
+        users: [owner],
+        businessProfile: {
+          ...prev.businessProfile,
+          shopName,
+          ownerName,
+          mobile,
+        },
+      }));
+      setCurrentUserId(ownerId);
+      try {
+        localStorage.setItem(SESSION_USER_KEY, ownerId);
+      } catch {
+        // Ignore storage error
+      }
+      setActiveModule('dashboard');
+      showToast(`Welcome to ${shopName}!`, 'success');
+      return { ok: true, id: ownerId };
+    },
+    [showToast]
+  );
+
   const login = useCallback(
     (identifier: string, password: string): ActionResult => {
       const cleanId = identifier.trim().toLowerCase();
+      const cleanDigits = cleanId.replace(/\D/g, '');
       if (!cleanId || !password) {
-        return { ok: false, error: 'Please enter username/mobile and password.' };
+        return { ok: false, error: 'Please enter mobile/username and password.' };
       }
       const matched = state.users.find(
         (u) =>
-          (u.username.toLowerCase() === cleanId || u.mobile.replace(/\D/g, '') === cleanId.replace(/\D/g, '')) &&
-          u.passwordHash === password
+          (u.username.toLowerCase() === cleanId ||
+            (cleanDigits.length >= 10 && u.mobile.replace(/\D/g, '') === cleanDigits)) &&
+          verifyPassword(password, u.passwordHash)
       );
       if (!matched) {
-        return { ok: false, error: 'Invalid login credentials. Try demo accounts shown below.' };
+        return { ok: false, error: 'Wrong mobile/username or password.' };
       }
       if (!matched.active) {
-        return { ok: false, error: 'This account has been deactivated by the owner.' };
+        return { ok: false, error: 'This account is disabled. Ask the owner to enable it.' };
       }
       setCurrentUserId(matched.id);
       try {
@@ -342,12 +409,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       const user = state.users.find((u) => u.id === userId);
       if (!user) return { ok: false, error: 'User not found.' };
-      if (user.passwordHash !== oldPassword) {
+      if (!verifyPassword(oldPassword, user.passwordHash)) {
         return { ok: false, error: 'Current password is incorrect.' };
       }
       setState((prev) => ({
         ...prev,
-        users: prev.users.map((u) => (u.id === userId ? { ...u, passwordHash: newPassword } : u)),
+        users: prev.users.map((u) =>
+          u.id === userId ? { ...u, passwordHash: hashPasswordSync(newPassword) } : u
+        ),
       }));
       showToast('Password updated locally.', 'success');
       return { ok: true };
@@ -377,7 +446,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         name: input.name.trim(),
         username: input.username.trim().toLowerCase(),
         mobile: input.mobile.trim(),
-        passwordHash: input.password,
+        passwordHash: hashPasswordSync(input.password),
         role: 'employee',
         designation: input.designation.trim() || 'Staff Member',
         active: true,
@@ -1129,20 +1198,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // --- CUSTOMERS ---
   const saveCustomer = useCallback(
     (input: Omit<Customer, 'id' | 'syncStatus' | 'updatedAt'> & { id?: string }): ActionResult => {
-      if (!input.name.trim()) return { ok: false, error: 'Customer name is required.' };
+      if (!input.name.trim()) return { ok: false, error: 'Shop / customer name is required.' };
       if (!input.mobile.trim()) return { ok: false, error: 'Mobile number is required.' };
-      if (!input.areaId) return { ok: false, error: 'Please select a selling area.' };
+      const resolvedAreaId = input.areaId || state.areas[0]?.id || 'area_local';
       const now = new Date().toISOString();
 
       if (input.id) {
         setState((prev) => ({
           ...prev,
           customers: prev.customers.map((c) =>
-            c.id === input.id ? { ...c, ...input, updatedAt: now, syncStatus: 'pending_sync', isDemoData: false } : c
+            c.id === input.id ? { ...c, ...input, areaId: resolvedAreaId, updatedAt: now, syncStatus: 'pending_sync', isDemoData: false } : c
           ),
           syncQueue: [makeQueueItem('customer', input.id!, 'UPDATE', `Updated customer: ${input.name}`), ...prev.syncQueue],
         }));
-        showToast('Customer updated.', 'success');
+        showToast('Shop updated.', 'success');
         return { ok: true, id: input.id };
       }
 
@@ -1150,20 +1219,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const newCustomer: Customer = {
         ...input,
         id,
+        areaId: resolvedAreaId,
         name: input.name.trim(),
         syncStatus: 'pending_sync',
         updatedAt: now,
         isDemoData: false,
       };
-      setState((prev) => ({
-        ...prev,
-        customers: [newCustomer, ...prev.customers],
-        syncQueue: [makeQueueItem('customer', id, 'CREATE', `Added customer: ${newCustomer.name}`), ...prev.syncQueue],
-      }));
-      showToast(`Customer "${newCustomer.name}" added.`, 'success');
+      setState((prev) => {
+        const hasArea = prev.areas.some((a) => a.id === resolvedAreaId);
+        const nextAreas = hasArea
+          ? prev.areas
+          : [
+              ...prev.areas,
+              {
+                id: resolvedAreaId,
+                name: 'Local',
+                city: 'Local',
+                syncStatus: 'pending_sync' as const,
+                updatedAt: now,
+              },
+            ];
+        return {
+          ...prev,
+          areas: nextAreas,
+          customers: [newCustomer, ...prev.customers],
+          syncQueue: [makeQueueItem('customer', id, 'CREATE', `Added customer: ${newCustomer.name}`), ...prev.syncQueue],
+        };
+      });
+      showToast(`"${newCustomer.name}" added.`, 'success');
       return { ok: true, id };
     },
-    [showToast]
+    [state.areas, showToast]
   );
 
   const deleteCustomer = useCallback(
@@ -1644,6 +1730,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toasts,
     showToast,
     dismissToast,
+    setupOwnerAccount,
     login,
     logout,
     changePassword,

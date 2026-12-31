@@ -290,6 +290,7 @@ export const SalesView: React.FC = () => {
           {formError && <ErrorBanner message={formError} onDismiss={() => setFormError(null)} />}
 
           <SelectField label="Shop / Customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+            {state.customers.length === 0 && <option value="">Add a shop/customer first</option>}
             {state.customers.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({state.areas.find((a) => a.id === c.areaId)?.name || c.city})
